@@ -1,149 +1,201 @@
 import {useEffect,useRef,useState} from 'react'
 import '@fontsource/roboto-condensed/700.css'
-import {H,LIMIT,RAMP,rear,step,start,mix,clamp} from './race'
+import {create,H,order,place,recover,specs,tick,drivers,type Mode} from './race'
+import {angle,at,city,tracks} from './roads'
+import {chart,clock,instruments} from './instruments'
 import {view} from './view'
 import {audio} from './audio'
 import './style.css'
 
-const mapping:Record<string,string>={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}
-const keys=['left','right','brake','gas']
-const read=(key:string)=>{try{return localStorage.getItem('iva.last-ferry.1.'+key)}catch{return null}}
-function save(key:string,value:string){try{localStorage.setItem('iva.last-ferry.1.'+key,value)}catch{/* private window */}}
-export default function LastFerry({lang}:{lang:'ru'|'en'}){
+const keys:Record<string,string>={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'boost',ShiftLeft:'boost',ShiftRight:'boost'}
+const read=(k:string)=>{try{return localStorage.getItem('iva.zarevo.1.'+k)}catch{return null}}
+function save(k:string,value:string){try{localStorage.setItem('iva.zarevo.1.'+k,value)}catch{/* private mode */}}
+export default function Zarevo({lang}:{lang:'ru'|'en'}){
  const root=useRef<HTMLDivElement>(null)
- const [en,set]=useState(lang==='en')
+ const [en,setEn]=useState(lang==='en')
  const t=(ru:string,eng:string)=>en?eng:ru
+ const titles=[t('Большой залив','Grand Bay'),t('Перевал','Mountain pass'),t('Городское кольцо','City loop')]
  useEffect(()=>{
  const el=root.current!
- const find=(s:string)=>el.querySelector<HTMLElement>('.lf-'+s)!
- const canvas=el.querySelector('canvas')!
- const g=view(canvas),sound=audio()
- let q=start(),before=start(),best=Number(read('best'))||0
- let mode='ready',lesson=false,muted=read('muted')==='1'
+ const find=(s:string)=>el.querySelector<HTMLElement>('.zr-'+s)!
+ const scene=view(find('scene') as HTMLCanvasElement)
+ const hud=instruments(find('hud') as HTMLCanvasElement)
+ const map=chart(find('map') as HTMLCanvasElement)
+ const sound=audio()
+ let demo=0
+ const held=new Map<string,string>(),down=(name:string)=>[...held.values()].includes(name)
+ const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+ el.dataset.touch=String(touch)
+ let model=0,index=0,level=1,orbit=0,r=create(),page='home',last=performance.now(),raf=0,acc=0
  let reduced=read('still')===null?matchMedia('(prefers-reduced-motion: reduce)').matches:read('still')==='1'
- let last=performance.now(),acc=0,raf=0,exit=0,corrected=false
- const held=new Map<string,string>()
- const down=(s:string)=>[...held.values()].includes(s)
- function labels(){
- find('sound').textContent=t('Звук','Sound')+(muted?' −':' +')
- find('motion').textContent=reduced?t('Спокойная камера','Steady camera'):t('Живая камера','Chase camera')
- find('best').textContent=best?t('Рекорд ','Best ')+best.toFixed(2):''
+ let muted=read('mute')==='1',lesson=0
+ const record=()=>[index,level,model].join('.')
+ function settings(){
+ find('motion').textContent=reduced?t('Эффекты −','Effects −'):t('Эффекты +','Effects +')
+ ;(find('rev') as HTMLButtonElement).disabled=muted
+ find('sound').textContent=t('Звук ','Sound ')+(muted?'−':'+')
  }
- function show(next:string){
- mode=next;el.dataset.mode=next;last=performance.now()
- if(next!=='run')held.clear()
- sound.enable((next==='run'||next==='done')&&!muted)
- labels()
+ function refresh(){
+ const spec=specs[model]
+ find('model').textContent=spec.name+'  /  V'+[6,8,12][model]
+ find('spec').textContent=spec.mass+t(' кг  ·  ',' kg  ·  ')+spec.limit+' RPM  ·  '+[t('Манёвренность','Agility'),t('Разгон','Launch'),t('Скорость','Top speed')][model]
+ find('course').textContent=titles[index]
+ const route=tracks[index]
+ let turns=0,prev=0
+ for(let s=0;s<route.lap.length;s+=20){
+ const delta=angle(at(route.lap,s+30).a-at(route.lap,s).a)
+ const a=Math.abs(delta)>.105?Math.sign(delta):0
+ if(a&&a!==prev)turns++
+ prev=a
  }
- function reset(practice=false){
- sound.reset();lesson=practice;corrected=false;q=start();before=start();acc=exit=0
- el.dataset.lesson=String(lesson)
- show('ready')
+ find('info').textContent=(route.line.length/1000).toFixed(2)+t(' км · ',' km · ')+turns*route.laps+t(' пов.',' turns')+(route.laps>1?t(' · 2 круга',' · 2 laps'):'')
+ find('level').textContent=t('Соперники · ','Rivals · ')+[t('Новички','Rookie'),t('Пилоты','Club'),t('Профи','Pro')][level]
+ const best=read(record())
+ find('best').textContent=best?t('Рекорд ','Best ')+clock(+best):''
+ map.draw(r,page==='nav')
+ settings()
  }
- function pause(){
- if(mode==='run')show('paused')
- else if(mode==='paused')show('run')
+ function show(s:string){
+ demo=0;sound.enable(s==='drive'&&!muted)
+ page=el.dataset.page=s
+ held.clear()
+ last=performance.now();acc=0
+ el.dataset.mode=r.mode
+ refresh()
  }
- function press(id:string,key:string){
- if(mode==='ready'&&key==='gas')show('run')
- if(mode==='run'||mode==='ready')held.set(id,key)
+ function start(mode:Mode){
+ r=create(mode==='lesson'?0:index,model,level,mode);lesson=0;sound.reset()
+ show('drive')
  }
- function keydown(e:KeyboardEvent){
- if(e.altKey||e.ctrlKey||e.metaKey)return
- if(mapping[e.code]){e.preventDefault();if(!e.repeat)press(e.code,mapping[e.code]);return}
+ function select(n:number){
+ demo=0;sound.enable(false)
+ model=(model+n+3)%3
+ r=create(index,model,level)
+ refresh()
+ }
+ function pause(){if(page==='drive')show('pause')}
+ function result(){
+ const q=r.grid[0],pos=place(r,q),best=Number(read(record()))
+ if(!best||best>q.finish)save(record(),String(q.finish))
+ find('result').textContent=(pos===1?t('Победа','Victory'):pos+t(' место',' place'))+' · '+clock(q.finish)
+ const list=order(r)
+ find('places').replaceChildren(...list.map(c=>{
+ const row=document.createElement('div')
+ row.className=c.id?'':'zr-me'
+ const gap=c.finish?Math.round(c.finish*1000)-Math.round(list[0].finish*1000):0
+ row.textContent=place(r,c)+'   '+(c.id?drivers[c.id]:t('Ты','You'))+'   ·   '+specs[c.model].name
+ const span=document.createElement('span')
+ span.textContent=!c.finish?Math.ceil(r.route.line.length-c.s)+t(' м',' m'):gap?'+'+(gap/1000).toFixed(3):clock(c.finish)
+ row.append(span);return row
+ }))
+ show('result')
+ }
+ function key(e:KeyboardEvent){
+ if(e.type==='keyup'){held.delete(e.code);return}
  if(e.repeat)return
- if(e.code==='Escape'||e.code==='KeyP')pause()
- if(e.code==='KeyR')reset(lesson)
+ if(e.code==='Escape'||e.code==='KeyP'){if(page==='pause'||page==='nav')show('drive');else pause();return}
+ if(page==='home'){
+ if(e.code==='ArrowLeft'||e.code==='ArrowRight')select(e.code==='ArrowLeft'?-1:1)
+ if((e.code==='Enter'&&!(e.target instanceof HTMLButtonElement))||keys[e.code]==='gas'){e.preventDefault();start('race');held.set(e.code,'gas')}
+ return
  }
- const up=(e:KeyboardEvent)=>held.delete(e.code)
- const blur=()=>{held.clear();if(mode==='run')pause()}
- const visibility=()=>{if(document.hidden)blur()}
- window.addEventListener('keydown',keydown)
- window.addEventListener('keyup',up)
- window.addEventListener('blur',blur)
- document.addEventListener('visibilitychange',visibility)
- const pads=keys.map(key=>{
- const button=find(key)
- button.tabIndex=-1
- button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);press('#'+e.pointerId,key)}
- button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>{held.delete('#'+e.pointerId)}
- return button
- })
- find('sound').onclick=()=>{muted=!muted;save('muted',String(+muted));sound.enable(!muted&&mode==='run');labels()}
- find('motion').onclick=()=>{reduced=!reduced;save('still',String(+reduced));labels()}
- find('pause').onclick=find('resume').onclick=pause
- find('learn').onclick=()=>reset(true)
- find('skip').onclick=find('race').onclick=()=>reset()
- find('repeat').onclick=find('again').onclick=()=>reset(lesson)
- function finish(){
- const win=q.result>0
- const remaining=RAMP-rear(q.s,q.yaw)
- const skew=!win&&remaining<=0
- const success=lesson&&!q.impacts&&corrected&&q.s>=181
- find('title').textContent=lesson?(success?t('Дуга пройдена','Clean turn'):t('Попробуй ещё','Try again')):win?t('Успели!','On board!'):skew?t('Въезд под углом','Too far sideways'):t('Рампа закрыта','Ramp closed')
- find('detail').textContent=lesson?(success?t('У склада слева мокро, справа сухо.','Wet left, dry right at the warehouse.'):t('Чуть вправо у стрелок. Затем отпусти руль.','Tap right at the arrows, then release.')):win?q.finish.toFixed(2)+t(' с · запас ',' s · spare ')+(LIMIT-q.finish).toFixed(2)+t(' с',' s'):skew?t('Выровняй машину между огнями','Straighten up between the lights'):t('Не хватило ','Short by ')+Math.ceil(remaining)+t(' м',' m')
- find('reason').textContent=lesson||skew?'':(q.impacts?t('Касаний ограды · ','Rail hits · ')+q.impacts:!win?t('На прямой держи газ','Hold the throttle on the straight'):q.fork===1?t('Сухая дуга','Dry road'):t('Мокрый срез','Wet shortcut'))
- if(!lesson&&win&&(!best||q.finish<best)){
- const gain=best-q.finish
- best=q.finish;save('best',String(best))
- find('reason').textContent+=t(' · Рекорд',' · Best')+(gain>0?' −'+gain.toFixed(2):'')
+ if(page!=='drive')return
+ if(keys[e.code]){e.preventDefault();held.set(e.code,keys[e.code])}
+ if(e.code==='KeyR')recover(r,r.grid[0])
+ if(e.code==='KeyM'&&r.mode==='free')show('nav')
  }
- exit=0;show('done')
+ const actions:Record<string,()=>void>={
+ prev:()=>select(-1),next:()=>select(1),race:()=>start('race'),free:()=>start('free'),lesson:()=>start('lesson'),
+ pause,resume:()=>show('drive'),retry:()=>start(r.mode),home:()=>{r=create(index,model,level);show('home')},
+ level:()=>{level=(level+1)%3;refresh()},course:()=>{index=(index+1)%3;r=create(index,model,level);refresh()},
+ rev:()=>{if(!muted){demo=3;sound.enable(true)}},
+ sound:()=>{muted=!muted;sound.enable(false);demo=0;save('mute',String(+muted));settings()},
+ motion:()=>{reduced=!reduced;save('still',String(+reduced));settings()},
+ lang:()=>setEn(!en),reset:()=>recover(r,r.grid[0]),nav:()=>show('nav'),
+ clear:()=>{r.nav=r.goal=null;r.arrived=false;show('drive')}
  }
- function loop(now:number){
- const dt=clamp((now-last)*.001,0,LIMIT);last=now
- if(mode==='run'){
+ const handles=Array.from(el.querySelectorAll<HTMLElement>('[data-act]'))
+ for(const b of handles)b.onclick=()=>actions[b.dataset.act!]?.()
+ const pads=Array.from(el.querySelectorAll<HTMLElement>('[data-pad]'))
+ for(const b of pads){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.set('p'+e.pointerId,b.dataset.pad!)}
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{held.delete('p'+e.pointerId)}
+ }
+ find('map').onclick=e=>{
+ if(page==='home'){actions.course();return}
+ r.goal=map.pick(e.clientX,e.clientY);r.nav=city.navigate(r.grid[0].road,r.goal);r.reroute=0;r.arrived=false;show('drive')
+ }
+ const spin=find('spin')
+ let origin=0,moved=0
+ spin.onpointerdown=e=>{spin.setPointerCapture(e.pointerId);origin=e.clientX;moved=0}
+ spin.onpointermove=e=>{if(spin.hasPointerCapture(e.pointerId)){const x=e.clientX-origin;orbit+=x*.012;origin=e.clientX;moved+=Math.abs(x)}}
+ spin.onclick=()=>{if(moved<6)select(1)}
+ const hide=()=>{if(document.hidden)pause()}
+ window.addEventListener('keydown',key);window.addEventListener('keyup',key)
+ window.addEventListener('blur',pause);document.addEventListener('visibilitychange',hide)
+ function frame(now:number){
+ const dt=Math.max(0,Math.min(.4,(now-last)/1000));last=now
+ const q=r.grid[0]
+ if(page==='drive'){
  acc+=dt
- const input={gas:down('gas'),brake:down('brake'),turn:+down('right')-+down('left')}
- while(acc+1e-10>=H&&mode==='run'){
- before={...q};step(q,input);acc-=H
- if(q.s>32&&input.turn>0)corrected=true
- if(q.result||lesson&&(q.impacts||q.s>=181))finish()
+ const input={gas:down('gas'),brake:down('brake'),turn:+down('right')- +down('left'),nitro:down('boost')}
+ while(acc+1e-9>=H&&!q.finish){
+ tick(r,input);acc-=H
+ if(r.mode==='lesson'){
+ if(q.v>8&&!lesson)lesson=1
+ if(lesson===1&&input.turn>0&&q.s>55)lesson=2
+ if(lesson===2&&q.s>160&&input.nitro&&q.used)lesson=3
+ if(lesson===3&&q.s>193&&input.brake&&q.v<18){show('passed');break}
+ if(q.s>370||q.hits||q.wrong){show('error');break}
  }
  }
- if(mode==='done'){
- if(exit<2.85&&exit+dt>=2.85)sound.enable(false)
- exit+=dt
+ if(q.finish)result()
+ for(const b of pads)b.classList.toggle('on',down(b.dataset.pad!))
+ find('tip').textContent=r.mode==='lesson'?[t('Держи газ','Hold the throttle'),t('На дуге коротко нажми вправо','Tap right into the bend'),t('За синим кольцом включи нитро','Boost past the blue ring'),t('Притормози перед поворотом','Brake before the bend')][lesson]:q.wrong?t('Вернись к воротам · ↺','Return to the gate · ↺'):q.ghost?t('Возврат','Reset'):input.nitro&&!q.boost&&!q.charge?t('Нитро кончилось','No nitro'):''
+ hud(r,en,touch);sound.send(r)
  }
- const txt=lesson?(q.s<34?t('Держи газ и пройди поворот без удара','Hold gas and clear the turn without a hit'):q.x>2? t('Чуть влево и отпусти газ','Tap left and lift'):q.s<140?t('Коротко вправо у стрелок','Tap right at the arrows'):t('Отпусти руль','Release steering')):mode==='ready'?t('Успей на паром за 42 с · Держи газ','Catch the ferry in 42 s · Hold gas'):q.hit>.1?t('Сбавь газ и выровняй машину','Lift and straighten up'):q.s>160&&q.s<256?t('↖ Мокрый срез    ·    Сухая дуга ↗','↖ Wet shortcut    ·    Dry road ↗'):q.warning?t('Гудок! Рампа закрывается','Horn! Ramp closing'):q.s>950?t('Между огнями','Between the lights'):''
- const setText=(id:string,text:string)=>{if(find(id).textContent!==text)find(id).textContent=text}
- setText('hint',txt)
- setText('clock',lesson?'∞':Math.max(0,LIMIT-(q.finish||q.t)).toFixed(2))
- setText('speed',String(mode==='done'?0:Math.round(q.v*3.6)))
- setText('gear','D'+q.gear)
- el.dataset.alert=String(q.warning&&!lesson&&!q.result)
- pads.forEach((p,j)=>p.classList.toggle('active',down(keys[j])))
- const f=mode==='run'?clamp(acc/H):1
- const pose={...q}
- for(const k of ['s','x','yaw','roll','pitch','spin'] as const)pose[k]=mix(before[k],q[k],f)
- g.draw(pose,mode==='paused'?0:Math.min(dt,.5),reduced,exit)
- sound.send(q,exit)
- raf=requestAnimationFrame(loop)
+ if(page==='home'&&demo){
+ demo=Math.max(0,demo-dt);q.load=+(demo>1);q.rpm=950+Math.sin((3-demo)*Math.PI/3)**2*(specs[model].limit-1130)
+ sound.send({...r,grid:[q]})
+ if(!demo)sound.enable(false)
  }
- reset()
- raf=requestAnimationFrame(loop)
- return ()=>{cancelAnimationFrame(raf);sound.close();g.close();window.removeEventListener('blur',blur);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',up);document.removeEventListener('visibilitychange',visibility)}
+ if(page==='home'||page==='drive')scene.draw(r,dt,reduced,page==='home',orbit)
+ raf=requestAnimationFrame(frame)
+ }
+ show('home');raf=requestAnimationFrame(frame)
+ return ()=>{cancelAnimationFrame(raf);scene.close();sound.close();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hide)}
  },[en])
- return <div ref={root} className="lf-root" data-mode="ready">
- <canvas/>
- <div className="lf-top"><div className="lf-dial"><strong className="lf-speed"/> {t('км/ч','km/h')} <b className="lf-gear"/></div>
- <div className="lf-time"><b className="lf-clock"/><small className="lf-best"/></div>
- <button title={t('Пауза · Esc','Pause · Esc')} className="lf-pause" aria-label={t('Пауза','Pause')}>Ⅱ</button></div>
- <div className="lf-hint"/>
- <div className="lf-home"><h1>{t('Последний паром','Last Ferry')}</h1>
- <button className="lf-learn">{t('Обучение','Practice')}</button>
- <button onClick={()=>set(!en)}>{en?'RU':'EN'}</button>
- <a href="/games">{t('К играм','Games')}</a></div>
- <button className="lf-skip">{t('К заезду','Skip')}</button>
- <div className="lf-pads">{keys.map((k,i)=><button key={k} className={'lf-'+k}>
- <span>{['←','→','↓','↑'][i]}</span> <small>{['A','D','S','W'][i]}</small>
- {i===3?t(' Газ',' Go'):i===2?t(' Тормоз',' Brake'):''}</button>)}</div>
- <div className="lf-settings"><button className="lf-sound"/><button className="lf-motion"/></div>
- <div className="lf-overlay"><section>
- <div className="lf-pausebox"><h2>{t('Пауза','Paused')}</h2><button className="primary lf-resume">{t('Продолжить','Resume')}</button><button className="lf-repeat">{t('Сначала','Restart')} · R</button></div>
- <div className="lf-result"><h2 className="lf-title"/><p className="lf-detail"/><p className="lf-reason"/>
- <button className="primary lf-again">{t('Ещё раз','Retry')} · R</button></div>
- <button className="lf-race">{t('К заезду','Race')}</button>
- <a href="/games">{t('К играм','Games')}</a></section></div>
+ return <div ref={root} className="zr">
+ <canvas className="zr-scene"/><canvas className="zr-hud"/>
+ <div className="zr-home">
+ <button data-act="next" className="zr-spin" aria-label={t('Повернуть или сменить машину','Turn or change car')}/>
+ <header><a href="/games">← Iva Games</a><button data-act="lang">{en?'RU':'EN'}</button></header>
+ <div className="zr-title">{t('ЗАРЕВО','ZAREVO')}</div>
+ <div className="zr-garage"><div><button data-act="prev">❮</button><strong className="zr-model"/><button data-act="next">❯</button></div><span className="zr-spec"/></div>
+ </div>
+ <div className="zr-side">
+ <button className="zr-course" data-act="course"/><span className="zr-info"/>
+ <canvas className="zr-map" width="640" height="430"/>
+ <span className="zr-best"/>
+ <button className="zr-level" data-act="level"/>
+ <button className="zr-go" data-act="race">{t('На старт','Race')} ↗</button>
+ <div className="zr-row"><button data-act="free">{t('Свободная езда','Free ride')}</button><button data-act="lesson">{t('Урок','Lesson')}</button></div>
+ <div className="zr-navigation"><p>{t('Нажми на дорогу','Tap a road')}</p><button data-act="clear">{t('Убрать путь','Clear route')}</button><button data-act="resume">{t('Назад','Back')}</button></div>
+ </div>
+ <div className="zr-settings"><button className="zr-rev" data-act="rev">{t('Мотор','Rev')} ♪</button><button className="zr-sound"  data-act="sound"/><button className="zr-motion" data-act="motion"/></div>
+ <div className="zr-drive">
+ <div className="zr-tools"><button data-act="nav">{t('Карта','Map')}</button><button data-act="reset" aria-label={t('На дорогу','Recover')}>↺</button><button data-act="pause">Ⅱ</button></div>
+ <span className="zr-tip"/>
+ <div className="zr-pads">{['left','right','brake','gas','boost'].map((k,i)=><span key={k} data-pad={k}><b>{['A','D','S','W','Space'][i]}</b>{['←','→',t('Тормоз','Brake'),t('Газ','Gas'),t('Нитро','Nitro')][i]}</span>)}<small>R ↺ · Esc Ⅱ</small></div>
+ </div>
+ <div className="zr-modal">
+ <h2 className="zr-result"/><div className="zr-places"/>
+ <h2 className="zr-pause">{t('Пауза','Paused')}</h2>
+ <h2 className="zr-error">{t('Вылетел с линии','Off line')}</h2><p className="zr-error">{t('Сбрось газ перед дугой. Рули короткими нажатиями.','Lift before the bend. Steer in short taps.')}</p>
+ <h2 className="zr-passed">{t('К старту готов','Ready to race')}</h2>
+ <button data-act="resume" className="zr-pause zr-go">{t('Продолжить','Resume')}</button>
+ <button data-act="race" className="zr-start">{t('В гонку','Race')}</button>
+ <button data-act="retry">{t('Ещё раз','Retry')}</button><button data-act="home">{t('В гараж','Garage')}</button>
+ </div>
  </div>
 }

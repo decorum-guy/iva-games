@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {point,frame,clamp,mix,tunnel,middle,wheel,axles,type State} from './race'
+import {angle,at,clamp,city,dist,tunnel,offset,type Sample} from './roads'
+import {car,wheel,type Race} from './race'
 import {coupe} from './car'
-import {port} from './port'
+import {world} from './world'
 import {surface} from './surface'
 
 export function view(canvas:HTMLCanvasElement){
@@ -10,7 +11,7 @@ export function view(canvas:HTMLCanvasElement){
  const test=import.meta.env.DEV?new URLSearchParams(location.search):new URLSearchParams()
  const art=!test.has('flat'),hard=test.has('rigid')
  scene.background=new T.Color(0xffd49c)
- scene.fog=new T.FogExp2(art?0xf5c8ac:0xbad2df,.00182)
+ scene.fog=new T.FogExp2(art?0xf5c8ac:0xbad2df,.00253)
  const sun=new T.DirectionalLight(art?0xffd191:0xffffff,art?3.52:1.75)
  const fill=new T.HemisphereLight(art?0xd3e5ff:0xffffff,0x95849a,art?1.19:1.72)
  scene.add(sun,sun.target,fill)
@@ -20,7 +21,7 @@ export function view(canvas:HTMLCanvasElement){
  sun.castShadow=art;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{near:1,far:190,left:-40,right:40,top:40,bottom:-40})
  sun.shadow.normalBias=.024;sun.shadow.bias=-.00013
- const land=surface(scene),ship=port(scene),auto=coupe(scene)
+ const land=surface(scene),terrain=world(scene)
  land.light.value=+art
  const env=new T.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const probe=new T.CubeCamera(.35,1400,env)
@@ -49,11 +50,53 @@ export function view(canvas:HTMLCanvasElement){
  const softness=new T.CanvasTexture(circle)
  const spray=new T.Points(geo,new T.PointsMaterial({color:0xd0e9f3,size:.117,map:softness,transparent:true,opacity:.58,depthWrite:false}))
  spray.frustumCulled=false;scene.add(spray)
- let heading=0,scale=1,slow=0,fast=0,frames=0,probeAt=-100,trail=0
- return {draw(q:State,dt:number,reduced:boolean,exit:number){
+ const models=new Map<number,ReturnType<typeof coupe>>()
+ const paints=[0xff5016,0x218be2,0xffbd16,0xc4d0ca,0x7829b6,0x04bc93,0xc61434]
+ function model(i:number,m:number){
+ const key=i*3+m
+ if(!models.has(key))models.set(key,coupe(scene,m,i?paints[i]:[0xff5016,0x176bcc,0xe6cf87][m]))
+ return models.get(key)!
+ }
+ const marker=new T.Group()
+ scene.add(marker)
+ const mint=new T.MeshBasicMaterial({color:0x59ffea}),ink=new T.MeshStandardMaterial({color:0x142236})
+ const gate=new T.Group()
+ marker.add(gate)
+ function box(parent:T.Group,w:number,h:number,d:number,m:T.Material,x:number,y:number,z=0){
+ const q=new T.Mesh(new T.BoxGeometry(w,h,d),m);q.position.set(x,y,z);parent.add(q);return q
+ }
+ for(const sign of [-1,1]){
+ box(gate,.2,5,.26,ink,sign*7.81,2.5)
+ box(gate,.24,4,.3,mint,sign*7.81,3)
+ box(gate,2.25,.22,.26,mint,sign*6.82,5).rotation.z=sign*.23
+ }
+ const finish=new T.Group()
+ gate.add(finish)
+ box(finish,16,.65,.2,ink,0,5)
+ const white=new T.MeshBasicMaterial({color:0xffffff})
+ for(let j=0;j<3;j++)for(let i=0;i<48;i++)if((j+i)%2)box(finish,.333,.216,.22,white,(i-23.5)/3,4.784+j*.216)
+ const route=Array.from({length:26},()=>{
+ const g=new T.Group();marker.add(g)
+ for(const k of [-1,1])box(g,.23,.032,1.51,mint,k*.53,0).rotation.y=k*.83
+ return g
+ })
+ const nitro=new T.MeshBasicMaterial({color:0x64dcff})
+ const items=Array.from({length:4},()=>{
+ const g=new T.Group();marker.add(g)
+ g.add(new T.Mesh(new T.TorusGeometry(1,.075,8,32),nitro))
+ for(const j of [-1,1])for(const k of [-1,1])box(g,.56,.162,.26,white,k*.196,j*.23).rotation.z=-k*.69
+ return g
+ })
+ function place(o:T.Object3D,p:Sample,h:number){o.position.set(p.x,p.y+h,-p.z);o.rotation.y=-p.a}
+ let heading=0,scale=1,slow=0,fast=0,frames=0,probeAt=-100,trail=0,wasGarage=false
+ const studio=car(0,0,at(city.roads.AB,30))
+ return {draw(r:Race,dt:number,reduced:boolean,garage=false,orbit=0){
+ const q=r.grid[0],p=garage?studio:q
+ const reset=garage!==wasGarage||!frames||q.s<previousS-3||q.ghost>1.32
+ wasGarage=garage
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
- if(q.t>0&&!q.result&&dt>0){
+ if(!garage&&dt>0){
  if(dt>.026){slow+=dt;fast=0}else{slow=Math.max(0,slow-dt*.5);fast+=dt}
  if(slow>1.3){if(land.quality.value)land.quality.value=0;else scale=Math.max(.65,scale-.12);slow=0}
  if(fast>3){if(scale<1)scale=Math.min(1,scale+.12);else land.quality.value=1;fast=0}
@@ -62,33 +105,77 @@ export function view(canvas:HTMLCanvasElement){
  if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(w*dpr,h*dpr,false)
  const narrow=clamp((1.35-w/h)*1.18)
  camera.aspect=w/h
- camera.fov=50+narrow*23+(reduced?0:q.v*.115)
+ const a=p.a
+ const forward=city.roads[p.road.id]
+ const sign=Math.cos(a-p.road.a)<0?-1:1
+ const ahead=at(forward,p.road.u+sign*19)
+ const delta=clamp(angle(ahead.a+(sign<0?Math.PI:0)-a),-.6,.6)
+ const dir=a+Math.atan2(p.side,Math.max(6,p.v))*.38+delta*.28
+ heading=hard||reset?a:heading+angle(dir-heading)*(1-Math.exp(-dt*9))
+ const kick=reduced?0:clamp(q.boost*2)*clamp((2.45-q.boost)*6)
+ const range=7.55+narrow*.94+kick*.61
+ const rise=3.23+narrow*1.17
+ const look=hard?a:heading+delta*.31
+ const grade=(ahead.y-p.y)/19
+ const y=p.y+rise-range*grade
+ camera.fov=garage?33+narrow*24:51+narrow*23+(reduced?0:Math.min(6,p.v*.12)+kick*4)
+ if(garage){
+ const spin=orbit+(reduced?0:.15*Math.sin(land.clock.value*.42))
+ const theta=-.96+spin
+ camera.position.set(p.x+Math.sin(theta)*(7.2+narrow*3),p.y+1.76,-p.z+Math.cos(theta)*(7.2+narrow*3))
+ camera.lookAt(p.x,p.y+.78,-p.z)
+ camera.setViewOffset(w,h,0,0,w,h)
+ camera.view!.offsetX=w*(h<500?.211:.142)*(1-narrow)
+ camera.view!.offsetY=h*((h<500?.081:0)+narrow*clamp(300/h-.188,.17,.32))
+ }else{
+ camera.clearViewOffset()
+ camera.position.set(p.x-range*Math.sin(heading),y,-p.z+range*Math.cos(heading))
+ camera.lookAt(p.x+10*Math.sin(look),p.y-1.16-narrow*2.4+grade*10,-p.z-10*Math.cos(look))
+ camera.rotateZ(reduced?0:-p.roll*.18)
+ }
  camera.updateProjectionMatrix()
- const p=point(q.s,q.x),a=frame(q.s).yaw
- const dir=a+Math.atan2(q.side,Math.max(6,q.v))*.47
- heading=hard?a+q.yaw:q.t===0?a:mix(heading,dir,1-Math.exp(-dt*8))
- const range=7.08+narrow*1.16
- const shake=reduced?0:q.hit*.079*Math.sin(q.t*49)
- const rise=2.36+narrow*1.48
- const look=hard?heading:heading+(frame(q.s+19).yaw-a)*.37+Math.atan((middle(q.s+14,q.fork===1)-middle(q.s,q.fork===1))/14)*.21
- camera.position.set(p.x-range*Math.sin(heading),p.y+rise+shake,p.z+range*Math.cos(heading))
- camera.lookAt(p.x+9*Math.sin(look),p.y-1.35-narrow*2.28,p.z-9*Math.cos(look))
- auto.update(q);ship(q,exit)
- sun.target.position.set(p.x+14*Math.sin(a),p.y,p.z-14*Math.cos(a))
+ terrain(p.x,p.y,p.z,land.quality.value?490:350)
+ for(const m of models.values())m.group.visible=false
+ const visible=(garage?[studio]:r.grid).filter(v=>!v.finish||v===q)
+ const cars=visible.filter(v=>dist(v,p)<220).map(v=>{
+ const m=model(v.id,v===studio?q.model:v.model)
+ m.update(v,dist(v,p));return m
+ })
+ const line=r.mode==='free'?r.nav:r.route.line
+ const g=r.gates[q.gate]
+ gate.visible=r.mode!=='free'&&!!g
+ if(g)place(gate,g,.04)
+ finish.visible=!!g&&Math.abs(g.s/r.route.lap.length-Math.round(g.s/r.route.lap.length))<.0001
+ route.forEach((v,i)=>{
+ const start=r.mode==='free'?0:Math.min(q.s,g?.s??0)
+ const s=Math.floor(start/9)*9+9*(i+1)
+ v.visible=!!line&&s<line.length
+ if(line&&v.visible){
+ const a=at(line,s)
+ place(v,a,.072)
+ v.rotation.x=Math.atan((at(line,s+1).y-at(line,s-1).y)/2)
+ }
+ })
+ items.forEach((m,i)=>{
+ const item=r.items[i]
+ m.visible=item.owner<0&&dist(item,p)<280
+ place(m,item,1.7+Math.sin(r.time*3)*.16)
+ })
+ sun.target.position.set(p.x+14*Math.sin(a),p.y,-p.z-14*Math.cos(a))
  sun.position.copy(sun.target.position).add(new T.Vector3(70,39,-51))
- fill.intensity=(art?1.54:1.72)-.52*tunnel(q.s)
+ fill.intensity=(art?1.54:1.72)-.4*tunnel(p.road)
  land.clock.value+=dt
- land.car.value.set(p.x,p.z,Math.cos(a+q.yaw),Math.sin(a+q.yaw))
- if(!q.t){birth.fill(-10);stripe.setDrawRange(0,0);trackIndex=0;previousS=-10}
+ land.car.value.set(p.x,-p.z,Math.cos(a),Math.sin(a))
+ if(reset){birth.fill(-10);stripe.setDrawRange(0,0);trackIndex=0;previousS=-10}
  if(dt>0&&q.s-previousS>.38){
    for(let j=2;j<4;j++){
-     const w=wheel(q.s,q.x,q.yaw,axles[j])
-     const offset=(j-2)*2
+     const w=wheel(q,j)
+     const prior=(j-2)*2
      const first=trackIndex*6
      for(const side of [0,1]){
-       const old=previous[offset+side]
+       const old=previous[prior+side]
        const d=side?.104:-.104
-       contact.copy(point(w.s-d*Math.sin(q.yaw),w.x+d*Math.cos(q.yaw),.015))
+       const patch=offset(w,0,d);contact.set(patch.x,w.y+.03,-patch.z)
        if(w.wet<.15||q.s-previousS>2)old.copy(contact)
        marks.setXYZ(first+side,old.x,old.y,old.z)
        marks.setXYZ(first+2+side,contact.x,contact.y,contact.z)
@@ -102,28 +189,28 @@ export function view(canvas:HTMLCanvasElement){
    marks.needsUpdate=true
    previousS=q.s
  }
- for(let j=0;j<4;j++)if(dt>0&&q.wet[j]>.15&&q.v>3&&!q.result){
+ for(let j=0;j<4;j++)if(dt>0&&q.wet[j]>.15&&q.v>3&&!q.finish){
  for(let k=0;k<4;k++){
  const i=trail++%160,side=j%2?1:-1
- const w=wheel(q.s,q.x,q.yaw,axles[j])
- const r=point(w.s,w.x+side*(.04+k*.078),.06)
- birth[i]=q.t;drops.set([r.x,r.y,r.z],i*3)
+ const w=wheel(q,j)
+ const drop=offset(w,0,side*(.04+k*.078))
+ birth[i]=r.time;drops.set([drop.x,drop.y+.07,-drop.z],i*3)
  }
  }
  for(let i=0;i<160;i++){
- const age=q.t-birth[i]
+ const age=r.time-birth[i]
  if(age<0||age>.52)drops[i*3+1]=-10
  else drops[i*3+1]+=dt*(2.9*(i%7)/7-10*age)
  }
  geo.attributes.position.needsUpdate=true
- auto.group.visible=false
+ marker.visible=false
  renderer.shadowMap.autoUpdate=false
- if(Math.abs(q.s-probeAt)>38||!frames){
- probeAt=q.s;probe.position.set(p.x,p.y+1.78,p.z)
+ if(Math.abs(q.s-probeAt)>85||reset){
+ probeAt=q.s;probe.position.set(p.x,p.y+1.78,-p.z)
  scene.environment=null;probe.update(renderer,scene);scene.environment=env.texture
  }
  land.reflect(renderer,camera,p.y)
- auto.group.visible=true;renderer.shadowMap.needsUpdate=true
+ marker.visible=!garage;for(const m of cars)m.group.visible=true;renderer.shadowMap.needsUpdate=true
  renderer.render(scene,camera)
  frames++
  },close(){

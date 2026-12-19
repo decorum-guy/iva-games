@@ -1,12 +1,12 @@
-import {Motor,type Signal} from './sound'
+import {Mix,type Signal} from './sound'
 declare const sampleRate:number
 declare class AudioWorkletProcessor {port:MessagePort}
 declare function registerProcessor(name:string,ctor:unknown):void
-class Four extends AudioWorkletProcessor{
- core=new Motor()
+class Zarevo extends AudioWorkletProcessor{
+ core=new Mix()
  state?:Signal
  constructor(){super();this.port.onmessage=e=>{
-   if(e.data===null)this.core=new Motor()
+   if(e.data===null)this.core=new Mix()
    this.state=e.data
  }}
  process(_:unknown,out:Float32Array[][]){
@@ -14,4 +14,4 @@ class Four extends AudioWorkletProcessor{
  return true
  }
 }
-registerProcessor('ferry-four',Four)
+registerProcessor('zarevo',Zarevo)

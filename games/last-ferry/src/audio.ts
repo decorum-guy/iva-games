@@ -1,6 +1,6 @@
 import worklet from './processor?worker&url'
 import {signal} from './sound'
-import type {State} from './race'
+import type {Race} from './race'
 export function audio(){
  let ctx:AudioContext|undefined,node:AudioWorkletNode|undefined,gain:GainNode|undefined
  let live=false
@@ -11,7 +11,7 @@ export function audio(){
  const c=ctx=new AudioContext()
  void c.audioWorklet?.addModule(worklet).then(()=>{
  if(ctx!==c)return
- node=new AudioWorkletNode(c,'ferry-four',{outputChannelCount:[2]})
+ node=new AudioWorkletNode(c,'zarevo',{outputChannelCount:[2]})
  gain=c.createGain()
  gain.gain.value=0
  gain.gain.setTargetAtTime(live?.69:0,c.currentTime,.025)
@@ -22,7 +22,7 @@ export function audio(){
  if(ctx&&gain)gain.gain.setTargetAtTime(on?.69:0,ctx.currentTime,.022)
  },
  reset(){node?.port.postMessage(null)},
- send(q:State,exit:number){if(live)node?.port.postMessage(signal(q,exit))},
+ send(q:Race){if(live)node?.port.postMessage(signal(q))},
  close(){node?.disconnect();gain?.disconnect();void ctx?.close();ctx=undefined}
  }
 }

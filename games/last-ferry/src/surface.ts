@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {point,water,width,middle,RAMP} from './race'
+import {city,HALF,offset,water} from './roads'
 
 export function surface(scene:T.Scene){
  const clock={value:0},quality={value:1},light={value:1}
@@ -26,7 +26,7 @@ export function surface(scene:T.Scene){
  }`
  }))
  scene.add(sky)
- const bay=new T.Mesh(new T.PlaneGeometry(1900,1900),new T.ShaderMaterial({uniforms,
+ const bay=new T.Mesh(new T.PlaneGeometry(9900,9900),new T.ShaderMaterial({uniforms,
  vertexShader:`varying vec3 world;
  void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
  fragmentShader:`uniform sampler2D reflection;uniform vec2 size;uniform float clock,quality;uniform vec3 glint;
@@ -46,29 +46,31 @@ export function surface(scene:T.Scene){
  #include <colorspace_fragment>
  }`}))
  bay.rotation.x=-Math.PI/2;scene.add(bay)
+ const asphalt=new T.MeshStandardMaterial({roughness:.78,side:T.DoubleSide})
+ const road=new T.Group()
+ scene.add(road)
+ for(const [ix,r] of Object.values(city.roads).entries()){
+ for(let first=0;first<r.p.length-1;first+=60){
  const pos:number[]=[],info:number[]=[],idx:number[]=[]
- // Separately tessellate only the two disjoint intervals. No overlapping
- // coplanar polygons at the merge. Each vertex samples the tyre water field.
- const count=40
- function ribbon(from:number,to:number,lane:number){
- for(let s=from;s<=to;s++){
- const lo=middle(s,lane===1)-width(s),hi=middle(s,lane!==-1)+width(s)
+ const count=22
+ for(const p of r.p.slice(first,first+61)){
  const n=pos.length/3
  for(let j=0;j<=count;j++){
- const u=j/count,x=lo+u*(hi-lo),p=point(s,x)
- pos.push(p.x,p.y,p.z);info.push(s,x,Math.min(x-lo,hi-x),water(s,x))
- if(s>from&&j){
+ const d=(2*j/count-1)*HALF,v=offset(p,0,d)
+ pos.push(v.x,v.y+ix*.001,-v.z)
+ info.push(p.s,d,HALF-Math.abs(d),water(p,d))
+ if(n&&j){
  const i=n+j
  idx.push(i-count-2,i-count-1,i,i-count-2,i,i-1)
  }
  }
  }
- }
- ribbon(-20,258,0);ribbon(258,442,-1);ribbon(258,442,1);ribbon(442,RAMP,0)
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('road',new T.Float32BufferAttribute(info,4))
  geo.setIndex(idx);geo.computeVertexNormals()
- const asphalt=new T.MeshStandardMaterial({roughness:.78})
+ const piece=new T.Mesh(geo,asphalt);piece.receiveShadow=true;road.add(piece)
+ }
+ }
  asphalt.onBeforeCompile=shader=>{
  Object.assign(shader.uniforms,uniforms)
  shader.vertexShader='attribute vec4 road; varying vec4 lane; varying vec3 wp;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlane=road;wp=position;')
@@ -88,7 +90,7 @@ export function surface(scene:T.Scene){
  float aa=min(.09,fwidth(edge)*.78+.007);
  float line=1.-smoothstep(.076-aa,.076+aa,abs(edge-.62));
  float dash=(1.-smoothstep(.065-aa,.065+aa,abs(x)))*(1.-smoothstep(2.9,3.1,mod(s,8.)));
- if(s>210.&&s<485.)dash=0.;
+ 
  vec3 ink=mix(vec3(.98,.67,.28),vec3(.85,.86,.76),step(1.,edge));
  stone=mix(stone,ink,max(line,dash)*(.82+.12*noiseFine));
  if(edge<.24)stone=mix(vec3(.75,.65,.47),vec3(.26,.135,.07),step(1.,mod(s,2.)));
@@ -104,29 +106,17 @@ export function surface(scene:T.Scene){
  float ao=1.-smoothstep(.52,1.49,length(local/vec2(1.38,2.82)));
  float tyres=1.-smoothstep(.11,.41,length(abs(local)-vec2(.8,1.31)));
  outgoingLight*=1.-.92*max(ao,tyres);
- // Local highlights from the paired dock beacons and dipped headlamps.
+
  float beam=exp(-pow(abs(abs(local.x)-.83)*.78,2.)-pow(abs(local.y+5.2)*.29,2.));
  outgoingLight+=vec3(.23,.174,.102)*beam;
- outgoingLight+=vec3(.02,.27,.11)*exp(-abs(abs(x)-3.6)*2.-abs(s-1099.)*.25);
+
  outgoingLight+=vec3(.26,.012,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
  #include <opaque_fragment>`)
  }
- const road=new T.Mesh(geo,asphalt);road.receiveShadow=true;scene.add(road)
- const walls:number[]=[],wi:number[]=[]
- for(const side of [-1,1]){
- for(let s=-20;s<=1100;s++){
- const p=point(s,middle(s,side>0)+side*(width(s)+.03))
- const n=walls.length/3
- walls.push(p.x,p.y,p.z,p.x,-.65,p.z)
- if(s>-20)wi.push(n-2,n-1,n,n-1,n+1,n)
- }
- }
- const bank=new T.BufferGeometry();bank.setAttribute('position',new T.Float32BufferAttribute(walls,3));bank.setIndex(wi);bank.computeVertexNormals()
- scene.add(new T.Mesh(bank,new T.MeshStandardMaterial({color:0x645f59,side:T.DoubleSide})))
  const cam=new T.PerspectiveCamera(),aim=new T.Vector3()
  function reflect(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,h:number){
  renderer.getDrawingBufferSize(size.value)
- sky.position.copy(camera.position)
+ sky.position.copy(camera.position);bay.position.set(camera.position.x,0,camera.position.z)
  if(!quality.value)return
  cam.copy(camera)
  camera.getWorldDirection(aim).add(camera.position)
@@ -135,5 +125,5 @@ export function surface(scene:T.Scene){
  renderer.setRenderTarget(mirror);renderer.render(scene,cam);renderer.setRenderTarget(null)
  bay.visible=road.visible=true
  }
- return {reflect,mirror,clock,car,light,quality,sky}
+ return {road,bay,reflect,mirror,clock,car,light,quality,sky}
 }
