@@ -16,27 +16,28 @@ function landscapeMaterials() {
     tex.anisotropy = 4;
     return tex;
   }
-  const spray = paint(256, (c) => {
-    for (let i = 0; i < 117; i++) {
+  const spray = paint(512, (c) => {
+    c.scale(2, 2);
+    for (let i = 0; i < 161; i++) {
       const a = 2.4 * i,
-        rad = Math.sqrt(rand()) * 98;
+        rad = Math.sqrt(rand()) * (89 + 16 * Math.cos(a * 5));
       const x = 128 + rad * Math.cos(a),
         y = 124 + rad * Math.sin(a);
       c.strokeStyle = '#766754';
-      c.lineWidth = 1.6;
+      c.lineWidth = 0.69;
       c.beginPath();
       c.moveTo(128, 147);
       c.quadraticCurveTo(x, 147, x, y);
       c.stroke();
-      for (let j = 0; j < 29; j++) {
-        const l = 41 + (256 - y) * 0.098 + rand() * 31;
+      for (let j = 0; j < 40; j++) {
+        const l = 21 + (256 - y) * 0.152 + rand() * 44;
         c.fillStyle = 'hsl(69,23%,' + l + '%)';
         c.beginPath();
         c.ellipse(
           x + rand() * 36 - 18,
           y + rand() * 33 - 16,
-          1.7 + rand() * 4,
-          1.2 + rand() * 1.89,
+          1.12 + rand() * 3.27,
+          0.73 + rand() * 1.34,
           rand() * Math.PI,
           0,
           Math.PI * 2,
@@ -79,9 +80,9 @@ function landscapeMaterials() {
   });
   const leaves = new T.MeshLambertMaterial({
     map: spray,
-    alphaTest: 0.31,
+    alphaTest: 0.28,
     alphaToCoverage: true,
-    emissive: 0x111205,
+    emissive: 0x0a0c04,
     side: T.DoubleSide,
   });
   stone.addEventListener('dispose', () => layers.dispose());
@@ -146,15 +147,31 @@ export function world(scene: T.Scene) {
   const cube = new T.BoxGeometry(),
     rock = new T.IcosahedronGeometry(1, 2),
     leaf = new T.PlaneGeometry(1, 1);
-  const trunk = new T.CylinderGeometry(0.24, 0.56, 1, 7);
+  const trunk = new T.CylinderGeometry(0.19, 0.53, 1, 8);
+  const bark = new T.MeshLambertMaterial();
+  bark.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+      #include <color_fragment>
+      float phase = vBark.x * 176. + 2. * sin(vBark.x * 68. + vBark.y * 13.);
+      float groove = sin(phase) * sin(phase * 3. + vBark.y * 8.);
+      diffuseColor.rgb *= (.45 + .32 * vBark.y) * (1. + .66 * groove * (1.-smoothstep(.2,3.,fwidth(phase))));
+    `,
+    );
+    shader.vertexShader =
+      'varying vec2 vBark;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBark=uv;');
+    shader.fragmentShader = 'varying vec2 vBark;\n' + shader.fragmentShader;
+  };
   const { leaves, stone, solid } = landscapeMaterials();
   const pos = rock.getAttribute('position');
   for (let j = 0; j < pos.count; j++) {
     const x = pos.getX(j),
       y = pos.getY(j),
       z = pos.getZ(j);
-    const r = 1 + 0.125 * Math.sin(x * 7 + y * 3 + z * 6) + 0.057 * Math.sin(y * 24 + x * 9);
-    pos.setXYZ(j, x * r, y * r, z * r);
+    const r = 1 + 0.104 * Math.sin(x * 7 + y * 3 + z * 6) + 0.043 * Math.sin(y * 24 + x * 9);
+    pos.setXYZ(j, x * r, Math.tanh(y * 1.64) * (0.91 + 0.39 * (r - 1)) + x * 0.12, z * r);
   }
   rock.computeVertexNormals();
   const batches = new Map<string, { g: T.BufferGeometry; glow: boolean; items: [T.Matrix4, number][] }>();
@@ -187,9 +204,9 @@ export function world(scene: T.Scene) {
   }
   function tree(p: Sample, x: number) {
     const side = Math.sign(x),
-      h = 3.54 + rand() * 4.29;
+      h = 3.33 + rand() * 5.32;
     const tall = rand() < 0.25,
-      spread = tall ? 1.7 : 3.56 + rand() * 2.26;
+      spread = tall ? 1.7 : 3.97 + rand() * 2.42;
     const bend = (0.051 + rand() * 0.161) * side;
     const stem = offset(p, 0, x);
     const root = new T.Vector3(stem.x, stem.y - 0.18, -stem.z);
@@ -202,23 +219,30 @@ export function world(scene: T.Scene) {
       put(trunk, 0x665140, a.clone().lerp(b, 0.5), r, a.distanceTo(b), r);
     };
     limb(root, point(0, 0, h), 0.32 + rand() * 0.34);
-    const tone = rand() < 0.5 ? [0x4e6338, 0x829342, 0x8a9941] : [0x345c42, 0x54763d, 0x78834b];
+    const tone = rand() < 0.5 ? [0x4e6338, 0x79934c, 0x94ad52] : [0x345c42, 0x54763d, 0x78834b];
     for (let j = 0; j < 7; j++) {
       const a = 2.4 * j + rand() * 0.43,
         r = spread * (0.51 + 0.43 * rand());
       const dx = Math.cos(a) * r,
         dz = Math.sin(a) * r;
-      const top = h * (0.88 + rand() * 0.27) + 0.61,
+      const top = h * (0.76 + rand() * 0.55) + 0.61,
         fork = point(dx * 0.43, dz * 0.57, top * 0.81);
-      limb(point(0, 0, h * (0.43 + rand() * 0.26)), fork, 0.21);
+      limb(point(0, 0, h * (0.31 + rand() * 0.33)), fork, 0.156);
       limb(fork, point(dx, dz, top), 0.136);
       limb(fork, point(dx * 0.82 - dz * 0.44, dz * 0.68 + dx * 0.44, top + 0.74), 0.102);
+      // A shorter, drooping secondary branch below the outer crown.
+      if (j % 2 === 0) {
+        const bud = point(0.79 * dx - 0.28 * dz, 0.79 * dz + 0.28 * dx, top * 0.73);
+        limb(fork, bud, 0.091);
+        dummy.rotation.set(0.46 * Math.cos(a), a + 1.77, 0.64 * Math.sin(a), 'YXZ');
+        put(leaf, tone[0], bud, 2.78, 2.42, 1);
+      }
       for (let n = 0; n < 4; n++) {
         const v = n === 3 ? 0.31 : 1,
           y = top + rand() * 0.93 + (n === 3 ? (tall ? 4 : 1.7) : 0);
         const sprig = point(dx * v + rand() - 0.5, dz * v + rand() - 0.5, y);
         dummy.rotation.set((rand() - 0.5) * 1.81, n * 1.45 + a, rand() - 0.5, 'YXZ');
-        put(leaf, tone[n % 3], sprig, (tall ? 2.42 : 3.17) + rand(), (tall ? 5.41 : 3.34) + rand(), 1);
+        put(leaf, tone[n % 3], sprig, (tall ? 2.82 : 3.77) + rand(), (tall ? 5.87 : 3.83) + rand(), 1);
       }
     }
   }
@@ -247,8 +271,9 @@ export function world(scene: T.Scene) {
         const r = 537 + layer * 147 + 186 * t + fold * 17;
         const y =
           -21 +
-          t * (ridge + fold * 6 + Math.sin(191 * phi) * 3.6 + Math.cos(412 * phi) * 2.87) +
-          4.3 * Math.sin(267 * phi + t * 9);
+          t *
+            (ridge + fold * 6 + Math.sin(151 * phi + layer * 7) * 1.69 + Math.cos(312 * phi + layer) * 1.07) +
+          1.98 * Math.sin(267 * phi + t * 9 + layer * 4);
         verts.push(r * Math.cos(a), y, r * Math.sin(a));
         const color = new T.Color([0x435949, 0x51616c, 0x807c78][layer]);
         if (t > 0.63 + 0.09 * fold) color.lerp(new T.Color(0xb3aea0), layer === 2 ? 0.74 : 0.26);
@@ -265,7 +290,7 @@ export function world(scene: T.Scene) {
     geo.computeVertexNormals();
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.mist = { value: 0.13 + 0.139 * layer };
+      shader.uniforms.mist = { value: 0.086 + 0.146 * layer };
       shader.uniforms.relief = { value: stone.map };
       shader.vertexShader =
         'varying vec3 slope;\n' +
@@ -277,9 +302,11 @@ export function world(scene: T.Scene) {
           `
      vec2 uv=vec2(slope.x*.64+slope.z*.83,slope.y*.46)/89.;
      vec3 grain=texture2D(relief,uv).rgb;
-     outgoingLight*=.43+grain*1.18;
+     outgoingLight*=.37+grain*1.31;
+     vec3 crags=texture2D(relief,uv*vec2(4.7,3.9)+grain.xy*.04).rgb;
+     outgoingLight*=.47+crags*1.04;
      float air=mist+.18*(1.-smoothstep(1.,113.,slope.y));
-     outgoingLight=mix(outgoingLight,vec3(.78,.786,.811),air);
+     outgoingLight=mix(outgoingLight,vec3(.62,.691,.75),air);
      #include <opaque_fragment>`,
         );
     };
@@ -444,15 +471,15 @@ export function world(scene: T.Scene) {
         if (k === 1 || wild || (id === 'GA' && k === -1)) {
           if (!clear(14) || !clear(23)) continue;
           if (wild) {
-            const h = (k === 1 ? 12 : 1) + rand() * 17;
+            const h = (k === 1 ? 9 : 2) + 6 * Math.sin(s * 0.063) + rand() * 7;
             block(
               p,
-              k * (24 + rand() * 3),
-              -8,
-              14,
-              h + 7,
+              k * (25 + rand() * 3),
+              -6,
+              13,
+              h + 8,
               10,
-              [0x866e66, 0xaa8874, 0x745e59][i % 3],
+              [0x817e73, 0x938776, 0x746f64][i % 3],
               k * 0.14,
               false,
               rand() * 0.36,
@@ -467,7 +494,7 @@ export function world(scene: T.Scene) {
               2 + rand() * 3,
               1 + rand() * 2,
               3 + rand(),
-              0x957558,
+              0x837e67,
               k * 0.22,
               false,
               rand() * 0.3,
@@ -571,7 +598,7 @@ export function world(scene: T.Scene) {
   for (const { g, items, glow } of batches.values()) {
     const mesh = new T.InstancedMesh(
       g,
-      glow ? lit : g === leaf ? leaves : g === rock ? stone : solid,
+      glow ? lit : g === leaf ? leaves : g === rock ? stone : g === trunk ? bark : solid,
       items.length,
     );
     items.forEach(([m, c], i) => {

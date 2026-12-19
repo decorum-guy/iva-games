@@ -29,7 +29,7 @@ export function view(canvas: HTMLCanvasElement) {
   sun.castShadow = art;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
-  sun.shadow.radius = 3.7;
+  sun.shadow.radius = 2.32;
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00021;
   const land = surface(scene),

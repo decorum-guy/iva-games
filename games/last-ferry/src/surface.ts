@@ -203,7 +203,7 @@ export function surface(scene: T.Scene) {
  vec2 uv=clip.xy/max(clip.w,.01)*.5+.5;
  vec3 ref=textureLod(puddle,uv+vec2(.004,.012)*(stain+noiseFine-.55),2.9-2.1*wet).rgb;
  float grazing=1.-clamp(normalize(cameraPosition-wp).y,0.,1.);
- outgoingLight=mix(outgoingLight,ref,wet*wet*(.17+.6*grazing*grazing));
+ outgoingLight=mix(outgoingLight,ref,wet*wet*(.12+.44*grazing*grazing)*(.76+.24*stain));
  }
  for(int i=0;i<7;i++){
   vec4 car=fleet[i], dims=fittings[i];
@@ -219,7 +219,7 @@ export function surface(scene: T.Scene) {
     float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
     outgoingLight+=vec3(.034,.028,.022)*beam;
   }
-  outgoingLight+=vec3(.26,.012,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
+  outgoingLight+=vec3(.119,.009,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
  }
  #include <opaque_fragment>`,
         );

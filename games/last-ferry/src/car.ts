@@ -64,7 +64,7 @@ export function coupe(
   const exhaustMetal = chrome.clone();
   const glass = mat(0x182332, 0.3, 0.12);
   glass.transparent = true;
-  glass.opacity = 0.69;
+  glass.opacity = 0.52;
   glass.depthWrite = false;
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
@@ -72,7 +72,7 @@ export function coupe(
     [paint, 0.188, 1.21],
     [chrome, 0.66, 1.45],
     [exhaustMetal, 0.48, 1.71],
-    [glass, 0.312, 1.22],
+    [glass, 0.256, 1.07],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.localSky = { value: environment };
@@ -449,7 +449,7 @@ export function coupe(
       body,
       seal,
       line(15, (u) => edging(0.773 + i * 0.031, (2 * u - 1) * 0.92)),
-      0.0012,
+      0.00085,
     );
   // Dark parcel shelf and stitched bolsters behind the tinted rear glass.
   box(
@@ -680,18 +680,18 @@ export function coupe(
     }
     const pipe = sign * (gt ? 0.109 : muscle ? 0.677 : 0.582),
       py = gt ? 0.354 : 0.319;
-    for (const dx of muscle ? [-0.081, 0.081] : [0]) {
+    for (const dx of muscle ? [-0.072, 0.072] : [0]) {
       const x = pipe + dx;
       mesh(
         body,
-        new T.CylinderGeometry(0.076, 0.084, 0.217, 32, 1, true),
+        new T.CylinderGeometry(0.061, 0.069, 0.196, 32, 1, true),
         exhaustMetal,
         x,
         py,
-        length - 0.087,
+        length - 0.077,
       ).rotation.x = Math.PI / 2;
-      mesh(body, new T.CircleGeometry(0.078, 32), shell, x, py, length + 0.004);
-      mesh(body, new T.TorusGeometry(0.074, 0.009, 6, 32), exhaustMetal, x, py, length + 0.024);
+      mesh(body, new T.CircleGeometry(0.062, 32), shell, x, py, length + 0.004);
+      mesh(body, new T.TorusGeometry(0.061, 0.007, 6, 32), exhaustMetal, x, py, length + 0.024);
       exhausts.push([x, py, length + 0.029]);
     }
   }
