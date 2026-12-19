@@ -4,6 +4,7 @@ import { exhaustFrame } from './exhaust';
 import { specs, car, wheel, type Race } from './race';
 import { coupe } from './car';
 import { world } from './world';
+import { spray } from './spray';
 import { shutter } from './shutter';
 import { surface } from './surface';
 
@@ -17,9 +18,9 @@ export function view(canvas: HTMLCanvasElement) {
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
-  scene.fog = new T.FogExp2(art ? 0xc8bfb2 : 0xbad2df, 0.00269);
-  const sun = new T.DirectionalLight(art ? 0xffe2ba : 0xffffff, art ? 4.22 : 1.75);
-  const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x776956, art ? 1.19 : 1.72);
+  scene.fog = new T.FogExp2(art ? 0xa7b0b4 : 0xbad2df, 0.00233);
+  const sun = new T.DirectionalLight(art ? 0xffe4bf : 0xffffff, art ? 4.64 : 1.75);
+  const fill = new T.HemisphereLight(art ? 0xcbdfff : 0xffffff, 0x8e816b, art ? 1.19 : 1.72);
   scene.add(sun, sun.target, fill);
   const bounce = new T.DirectionalLight(0xffdaca, 0.24);
   bounce.position.set(-3, 5, 6);
@@ -40,7 +41,7 @@ export function view(canvas: HTMLCanvasElement) {
     return lamp;
   });
   const land = surface(scene),
-    terrain = world(scene);
+    terrain = world(scene, land.field);
   land.light.value = +art;
   const env = new T.WebGLCubeRenderTarget(128, {
     type: T.HalfFloatType,
@@ -72,33 +73,7 @@ export function view(canvas: HTMLCanvasElement) {
   let lastPos = { x: 0, z: 0 },
     previousS = -10,
     trackIndex = 0;
-  const drops = new Float32Array(3 * 160),
-    birth = new Float32Array(160).fill(-10);
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(drops, 3));
-
-  const circle = document.createElement('canvas');
-  circle.width = circle.height = 32;
-  const ctx = circle.getContext('2d')!;
-  const fade = ctx.createRadialGradient(16, 16, 1, 16, 16, 16);
-  fade.addColorStop(0, '#fff');
-  fade.addColorStop(1, '#fff0');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 32, 32);
-  const softness = new T.CanvasTexture(circle);
-  const spray = new T.Points(
-    geo,
-    new T.PointsMaterial({
-      color: 0xd0e9f3,
-      size: 0.117,
-      map: softness,
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-    }),
-  );
-  spray.frustumCulled = false;
-  scene.add(spray);
+  const wake = spray(scene);
   const exposure = shutter(scene);
   const fumes = exhaustFrame();
   const models = new Map<number, ReturnType<typeof coupe>>();
@@ -106,7 +81,10 @@ export function view(canvas: HTMLCanvasElement) {
   function model(i: number, m: number) {
     const key = i * 3 + m;
     if (!models.has(key))
-      models.set(key, coupe(scene, m, i ? paints[i] : [0xaf3b16, 0x224c81, 0xb4a98a][m], env.texture, fumes));
+      models.set(
+        key,
+        coupe(scene, m, i ? paints[i] : [0xa63819, 0x234d86, 0x9a9e97][m], env.texture, fumes, i),
+      );
     return models.get(key)!;
   }
   const marker = new T.Group();
@@ -157,7 +135,6 @@ export function view(canvas: HTMLCanvasElement) {
     slow = 0,
     fast = 0,
     frames = 0,
-    trail = 0,
     wasGarage = false;
   const studio = car(0, 0, at(city.roads.AB, 46));
   return {
@@ -286,14 +263,13 @@ export function view(canvas: HTMLCanvasElement) {
         const v = at(forward, s, i % 2 ? 4 : -4);
         const weight = T.MathUtils.smoothstep(8 - Math.abs(s - p.road.u), 0, 5);
         lamp.position.set(v.x, v.y + 6.44, -v.z);
-        lamp.intensity = inside * weight * 67;
+        lamp.intensity = inside * weight * 83;
       });
-      fill.intensity = (art ? 1.12 : 1.72) + 0.16 * inside;
-      renderer.toneMappingExposure = 1.18 + 0.32 * inside;
+      fill.intensity = (art ? 1.23 : 1.72) - 0.38 * inside;
+      renderer.toneMappingExposure = 1.18 + 0.22 * inside;
       land.clock.value = garage ? land.clock.value + dt : r.time;
 
       if (reset) {
-        birth.fill(-10);
         stripe.setDrawRange(0, 0);
         trackIndex = 0;
         previousS = -10;
@@ -323,29 +299,15 @@ export function view(canvas: HTMLCanvasElement) {
         previousS = q.s;
         lastPos = { x: q.x, z: q.z };
       }
-      for (let j = 0; j < 4; j++)
-        if (dt > 0 && q.wet[j] > 0.15 && q.v > 3 && !q.finish) {
-          for (let k = 0; k < 4; k++) {
-            const i = trail++ % 160,
-              side = j % 2 ? 1 : -1;
-            const w = wheel(q, j);
-            const drop = offset(w, 0, side * (0.04 + k * 0.078));
-            birth[i] = r.time;
-            drops.set([drop.x, drop.y + 0.07, -drop.z], i * 3);
-          }
-        }
-      for (let i = 0; i < 160; i++) {
-        const age = r.time - birth[i];
-        if (age < 0 || age > 0.52) drops[i * 3 + 1] = -10;
-        else drops[i * 3 + 1] += dt * ((2.9 * (i % 7)) / 7 - 10 * age);
-      }
-      geo.attributes.position.needsUpdate = true;
-      exposure(0);
+      wake.hide();
+      exposure(-1);
       marker.visible = false;
       renderer.shadowMap.autoUpdate = false;
       const wet = inside < 1 || p.road.u < 562 || p.road.u > 854;
       terrain.outside.value = null;
+      for (const m of cars) m.reflection.visible = true;
       land.reflect(renderer, camera, p.y, wet);
+      cars[0].reflection.visible = false;
       // Rolling local cube. Keep the player and HUD out of the reflection.
       probe.position.set(p.x, p.y + 1.37, -p.z);
       if (reset) probe.update(renderer, scene);
@@ -358,8 +320,12 @@ export function view(canvas: HTMLCanvasElement) {
       }
       terrain.outside.value = env.texture;
       marker.visible = !garage;
-      for (const m of cars) m.group.visible = true;
+      for (const m of cars) {
+        m.reflection.visible = false;
+        m.group.visible = true;
+      }
       renderer.shadowMap.needsUpdate = true;
+      wake(r, reset, !garage && !reduced, canvas.height);
       exposure(garage || reduced ? 0 : q.v);
       if (!frames) renderer.compile(scene, camera);
       renderer.render(scene, camera);
@@ -377,7 +343,6 @@ export function view(canvas: HTMLCanvasElement) {
       });
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      softness.dispose();
       sun.shadow.dispose();
       land.mirror.dispose();
       land.pool.dispose();

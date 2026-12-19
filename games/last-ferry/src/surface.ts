@@ -1,3 +1,4 @@
+import { vault, weatherField } from './atmosphere';
 import * as T from 'three';
 import { city, HALF, offset, tunnel, water } from './roads';
 
@@ -18,7 +19,9 @@ export function surface(scene: T.Scene) {
     pool = target();
   const seaVP = { value: new T.Matrix4() },
     wetVP = { value: new T.Matrix4() };
+  const field = weatherField();
   const uniforms = {
+    field: { value: field },
     clock,
     quality,
     glint,
@@ -38,27 +41,10 @@ export function surface(scene: T.Scene) {
       uniforms,
       vertexShader: `varying vec3 v;
  void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform vec3 glint;uniform float art; varying vec3 v;
- void main(){
- vec3 dir=normalize(v);float h=max(0.,dir.y);
- float d=length(dir-glint);
- vec3 col=mix(vec3(1.15,.877,.623),vec3(.22,.45,.73),smoothstep(-.035,.42,h));
- col=mix(col,vec3(.046,.16,.35),smoothstep(.34,.91,h));
- vec2 p=dir.xz/max(.09,h+.075);
- float cloud=0.,power=.53;
- for(int i=0;i<5;i++){
-  cloud+=power*sin(p.x+sin(p.y))*cos(p.y*.77+sin(p.x*.72));
-  p=mat2(1.63,1.13,-1.13,1.63)*p+13.1;
-  power*=.52;
- }
- col=mix(col,vec3(1.13,.98,.85)+cloud*.24,smoothstep(.02,.59,cloud)*smoothstep(.02,.18,h)*.75);
- col+=vec3(1.,.65,.35)*(.163/(d+.047)+10.*(1.-smoothstep(.011,.016,d)));
- gl_FragColor=vec4(mix(vec3(.52,.67,.78),col,art),1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
- }`,
+      fragmentShader: vault,
     }),
   );
+  sky.material.addEventListener('dispose', () => field.dispose());
   scene.add(sky);
   const bay = new T.Mesh(
     new T.PlaneGeometry(9900, 9900),
@@ -92,10 +78,10 @@ export function surface(scene: T.Scene) {
  float blur=.96+smoothstep(15.,180.,reach)*1.85;
  vec3 r=textureLod(reflection,clamp(uv,.004,.996),blur).rgb;
  float fresnel=.021+.979*pow(1.-clamp(dot(n,eye),.0,1.),5.);
- vec3 ocean=mix(vec3(.019,.091,.104),vec3(.026,.072,.094),smoothstep(10.,90.,reach));
+ vec3 ocean=mix(vec3(.008,.102,.127),vec3(.014,.064,.092),smoothstep(10.,90.,reach));
  float shine=pow(max(0.,dot(reflect(-eye,n),glint)),138.);
- vec3 col=mix(ocean,r,.08+.74*fresnel)+vec3(1.,.66,.31)*shine*1.85;
- col+=vec3(.32,.56,.6)*dot(slope,vec2(.2,.6));
+ vec3 col=mix(ocean,r,.105+.69*fresnel)+vec3(1.,.66,.31)*shine*1.85;
+ col+=vec3(.29,.55,.63)*dot(slope,vec2(.37,.73));
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -157,19 +143,21 @@ export function surface(scene: T.Scene) {
  float s=lane.x,x=lane.y,edge=lane.z;
 
  float footprint=max(length(dFdx(lane.yx)),length(dFdy(lane.yx)));
- float fine=1.-smoothstep(.008,.049,footprint);
+ float fine=1.-smoothstep(.008,.054,footprint);
  float noiseFine=(grain(lane.yx*62.)-.5)*fine;
  float stain=grain(lane.yx*vec2(.78,.16));
  float wet=clamp(lane.w*(.51+.94*stain+.12*noiseFine),0.,1.);
- float grit=grain(lane.yx*8.1)-.5;
+ float grit=(grain(lane.yx*8.1)-.5)*(1.-smoothstep(.045,.28,footprint));
  float tar=grain(lane.yx*vec2(3.4,.074));
  float aged=grain(lane.yx*vec2(.36,.079));
  float drain=smoothstep(.4,.76,aged*.69+stain*.31+.076*grit+.07*tar);
  float trail=smoothstep(.01,.43,abs(abs(mod(x,3.8)-1.9)-.78));
- float damp=(.16+drain*.77)*(.63+.37*trail);
+ float damp=(.114+drain*.89)*(.64+.36*trail);
  wet=max(wet,damp)*smoothstep(-1.,0.,lane.w);
  vec3 stone=mix(vec3(.071,.076,.077),vec3(.066,.061,.054),smoothstep(779.,805.,s));
- stone*=.56+noiseFine*.68+stain*.39+grit*.23+tar*.19+aged*.24;
+ float aggregate=grain(lane.yx*24.8)-.5;
+ float grains=aggregate*(1.-smoothstep(.024,.084,footprint));
+ stone*=.49+noiseFine*.62+stain*.43+grit*.28+tar*.21+aged*.25+grains*.29;
  float repair=max(abs(x-2.6*sin(floor(s/24.)*7.))-.98,abs(mod(s,24.)-14.)-2.8)+grit*.071;
  stone*=.72+.28*smoothstep(-.021,.027+footprint,repair);
  float crack=abs(mod(x+stain*.11+grit*.023,3.79)-1.94);
@@ -200,16 +188,26 @@ export function surface(scene: T.Scene) {
         .replace(
           '#include <opaque_fragment>',
           `
+ float tunnelLight=smoothstep(.15,.83,-lane.w);
  float fres=pow(1.-clamp(normalize(cameraPosition-wp).y,0.,1.),5.);
  outgoingLight+=vec3(.009,.015,.024)*fres*(.4+.7*stain);
  if(wet>.01){
  vec4 clip=wetVP*vec4(wp,1.);
  vec2 uv=clip.xy/max(clip.w,.01)*.5+.5;
- vec2 shift=vec2(.008,.028)*vec2(tar+grit*.27-.5,stain+noiseFine*.41+grit*.53-.5);
+ vec2 shift=vec2(.006,.021)*vec2(tar+grit*.27-.5,stain+noiseFine*.41+grit*.53-.5);
  vec3 ref=textureLod(puddle,clamp(uv+shift,.001,.999),2.71-2.18*wet).rgb;
- ref=ref/(1.+ref*1.71);
+ ref=ref/(1.+ref*1.17);
  float grazing=1.-clamp(normalize(cameraPosition-wp).y,0.,1.);
- outgoingLight=mix(outgoingLight,ref,wet*(.065+.25*grazing*grazing)*(.50+.39*stain+.24*grit+.22*trail));
+ outgoingLight=mix(outgoingLight,ref,wet*(.074+.374*grazing*grazing)*(.50+.39*stain+.24*grit+.22*trail));
+ }
+ if(tunnelLight>.0){
+    // Reflected strip lights follow the spacing of the actual fixtures.
+    float falloff=exp(-.15*pow(abs(abs(x)-4.),2.));
+    float pool=.58+.42*cos((s-2.)*.785398);
+    float sideGlow=exp(-.97*edge);
+    float polish=.68+.32*tar;
+    outgoingLight*=mix(1.,.55+.19*pool+.12*trail,tunnelLight);
+    outgoingLight+=tunnelLight*polish*(vec3(.05,.042,.034)*falloff*pool+vec3(.11,.047,.009)*sideGlow);
  }
  for(int i=0;i<7;i++){
   vec4 car=fleet[i], dims=fittings[i];
@@ -220,7 +218,7 @@ export function surface(scene: T.Scene) {
   float tyres=1.-smoothstep(.08,.42,length(abs(local)-dims.xy));
   outgoingLight*=1.-.94*max(ao,tyres);
   vec2 plume=vec2(abs(local.x)-dims.z,local.y-dims.y-.92);
-  outgoingLight+=vec3(.041,.014,.006)*dims.w*exp(-dot(plume*vec2(3.82,2.66),plume*vec2(3.82,2.66)));
+  outgoingLight+=vec3(.083,.029,.012)*dims.w*exp(-dot(plume*vec2(3.82,2.66),plume*vec2(3.82,2.66)));
   if(i==0){
     float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
     outgoingLight+=vec3(.009,.008,.007)*beam;
@@ -265,5 +263,19 @@ export function surface(scene: T.Scene) {
     renderer.setRenderTarget(null);
     bay.visible = road.visible = true;
   }
-  return { sun: glint.value, road, bay, reflect, mirror, pool, clock, fleet, fittings, light, quality, sky };
+  return {
+    field,
+    sun: glint.value,
+    road,
+    bay,
+    reflect,
+    mirror,
+    pool,
+    clock,
+    fleet,
+    fittings,
+    light,
+    quality,
+    sky,
+  };
 }

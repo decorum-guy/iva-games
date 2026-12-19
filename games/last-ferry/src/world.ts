@@ -1,3 +1,4 @@
+import { ridges } from './atmosphere';
 import * as T from 'three';
 import { glazing } from './glazing';
 import { outcrop, shale } from './bedrock';
@@ -99,9 +100,9 @@ function landscapeMaterials() {
     );
   };
   solid.addEventListener('dispose', () => plaster.dispose());
-  return { stone, leaves, leaf, solid, layers };
+  return { stone, leaves, leaf, solid };
 }
-export function world(scene: T.Scene) {
+export function world(scene: T.Scene, field: T.Texture) {
   let seed = 1979;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(),
@@ -125,7 +126,7 @@ export function world(scene: T.Scene) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBark=uv;');
     shader.fragmentShader = 'varying vec2 vBark;\n' + shader.fragmentShader;
   };
-  const { leaves, leaf, stone, solid, layers } = landscapeMaterials();
+  const { leaves, leaf, stone, solid } = landscapeMaterials();
   const batches = new Map<string, { g: T.BufferGeometry; glow: boolean; items: number[] }>();
   const dummy = new T.Object3D();
   function put(g: T.BufferGeometry, c: number, p: T.Vector3, w: number, h: number, d: number, glow = false) {
@@ -171,7 +172,7 @@ export function world(scene: T.Scene) {
       );
       put(
         rock,
-        [0x847b6b, 0x9f9887, 0x665e56, 0x756e66, 0x9a8e7e][Math.floor(rand() * 5)],
+        [0x76736b, 0x99938c, 0x53504b, 0x6a6865, 0x858281][Math.floor(rand() * 5)],
         new T.Vector3(v.x, p.y + y, -v.z),
         w,
         h,
@@ -202,12 +203,12 @@ export function world(scene: T.Scene) {
     const verts: number[] = [],
       colors: number[] = [],
       idx: number[] = [];
-    const count = 1024;
+    const count = 1536;
     for (let i = 0; i <= count; i++) {
       const phi = (2 * Math.PI * i) / count;
       const ridge =
-        64 +
-        layer * 51 +
+        59 +
+        layer * 59 +
         Math.sin(5 * phi + layer * 1.7) * (16 + layer * 16) +
         Math.cos(14 * phi + layer) * 17 +
         Math.sin(phi * 37) * 6 +
@@ -218,7 +219,8 @@ export function world(scene: T.Scene) {
         const fold =
           Math.cos(32 * phi + layer + 0.8 * t) +
           0.52 * Math.sin(77 * phi + 5 * t) +
-          0.31 * Math.sin(141 * phi + t);
+          0.31 * Math.sin(141 * phi + t) +
+          0.19 * Math.sin(191 * phi - t * 9 + Math.sin(phi * 17) * 4);
         const r = 537 + layer * 147 + 186 * t + fold * 17;
         const y =
           -21 +
@@ -241,25 +243,14 @@ export function world(scene: T.Scene) {
     geo.computeVertexNormals();
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.mist = { value: 0.086 + 0.146 * layer };
-      shader.uniforms.relief = { value: layers };
+      shader.uniforms.mist = { value: 0.069 + 0.109 * layer };
+      shader.uniforms.field = { value: field };
       shader.vertexShader =
         'varying vec3 slope;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n slope=position;');
       shader.fragmentShader =
-        'varying vec3 slope;uniform sampler2D relief;uniform float mist;\n' +
-        shader.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `
-     vec2 uv=vec2(slope.x*.64+slope.z*.83,slope.y*.46)/89.;
-     vec3 grain=texture2D(relief,uv).rgb;
-     outgoingLight*=.37+grain*1.31;
-     vec3 crags=texture2D(relief,uv*vec2(4.7,3.9)+grain.xy*.04).rgb;
-     outgoingLight*=.47+crags*1.04;
-     float air=mist+.18*(1.-smoothstep(1.,113.,slope.y));
-     outgoingLight=mix(outgoingLight,vec3(.62,.691,.75),air);
-     #include <opaque_fragment>`,
-        );
+        'varying vec3 slope;uniform sampler2D field;uniform float mist;\n' +
+        shader.fragmentShader.replace('#include <opaque_fragment>', ridges);
     };
     hills.add(new T.Mesh(geo, m));
   }
@@ -377,12 +368,47 @@ export function world(scene: T.Scene) {
           return true;
         };
         if (!clear(8.5)) continue;
-        block(p, x, 0.21, 0.32, 0.43, 4.22, 0x8f8984, 0, false, grade);
-        block(p, x, 0.56, 0.16, 0.37, 0.19, steel);
-        block(p, x, 0.49, 0.26, 0.063, 4.24, 0xbda789, 0, false, grade);
-        if (i % 2 === 0) block(p, x - k * 0.16, 0.31, 0.08, 0.14, 0.34, 0xffc881, 0, true);
-        block(p, x, 0.72, 0.39, 0.089, 4.26, steel, 0, false, grade);
-        block(p, x, 0.78, 0.12, 0.069, 0.21, i % 3 ? 0xf9ebc3 : gold, 0, true);
+        if (wild && !covered) {
+          // A folded steel rail on posts, with a shadow gap at the base.
+          block(p, x, 0.07, 0.27, 0.15, 4.24, 0x645f52, 0, false, grade);
+          block(p, x + k * 0.092, 0.38, 0.14, 0.76, 0.17, 0x403f39);
+          block(p, x, 0.56, 0.11, 0.286, 4.25, 0x44464a, 0, false, grade);
+          for (const j of [-1, 1])
+            block(
+              p,
+              x - k * 0.065,
+              0.56 + 0.108 * j,
+              0.102,
+              0.069,
+              4.27,
+              0x757570,
+              k * j * 0.26,
+              false,
+              grade,
+            );
+          if (i % 3 === 0) {
+            block(p, x, 0.804, 0.105, 0.174, 0.179, 0x303335);
+            for (const sign of [-1, 1])
+              block(
+                offset(p, sign * 0.096) as Sample,
+                x,
+                0.812,
+                0.082,
+                0.073,
+                0.02,
+                sign > 0 ? 0xffcc79 : 0xfff0cc,
+                0,
+                true,
+              );
+          }
+        } else {
+          block(p, x, 0.21, 0.32, 0.43, 4.22, 0x8f8984, 0, false, grade);
+          block(p, x, 0.56, 0.16, 0.37, 0.19, steel);
+          block(p, x, 0.49, 0.26, 0.063, 4.24, 0xbda789, 0, false, grade);
+          if (i % 2 === 0) block(p, x - k * 0.16, 0.31, 0.08, 0.14, 0.34, 0xffc881, 0, true);
+          block(p, x, 0.72, 0.39, 0.089, 4.26, steel, 0, false, grade);
+          block(p, x, 0.78, 0.12, 0.069, 0.21, i % 3 ? 0xf9ebc3 : gold, 0, true);
+        }
         if (urban && k < 0 && id !== 'GA') {
           block(p, x - 1.02, -p.y * 0.5 - 1, 2.54, p.y + 2.1, 4.67, 0x756859, 0, false, grade);
           if (i % 5 === 0 && i % 15 !== 0) tree(p, -9.26);
@@ -414,6 +440,19 @@ export function world(scene: T.Scene) {
           block(p, x, 1.3, 0.18, 0.34, 4.15, 0x323439, 0, false, grade);
           block(p, x, 4.7, 0.16, 0.21, 4.18, 0x423e3a, 0, false, grade);
           block(p, x, 1.55, 0.15, 0.09, 4.15, 0xff9734, 0, true, grade);
+          // Cable runs, vents, cast joints and recessed emergency doors.
+          for (const j of [0, 1])
+            block(p, x - k * 0.083, 4.27 + 0.14 * j, 0.087, 0.07, 4.23, 0x353436, 0, false, grade);
+          if (i % 6 === 0) {
+            block(p, x - k * 0.084, 3.55, 0.09, 0.46, 1.76, 0x323234);
+            for (let j = 0; j < 5; j++) block(p, x - k * 0.155, 3.39 + 0.08 * j, 0.08, 0.019, 1.61, 0x766f64);
+          }
+          if (i % 23 === 4) {
+            block(p, x - k * 0.15, 1.98, 0.14, 2.77, 1.97, 0x34383b);
+            block(p, x - k * 0.24, 1.94, 0.075, 2.52, 1.61, 0x37534f);
+            block(p, x - k * 0.25, 3.57, 0.14, 0.29, 1.35, 0x98f6c6, 0, true);
+            block(p, x - k * 0.29, 1.79, 0.084, 0.093, 1.16, 0xcac0a8);
+          }
           continue;
         }
         if (Math.abs(curve) > 0.093 && Math.sign(curve) === -k && i % 3 === 0) {

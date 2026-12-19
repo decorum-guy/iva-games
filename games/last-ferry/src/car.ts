@@ -1,3 +1,4 @@
+import { reflectionBody, registration, wheelExposure } from './coachwork';
 import type { exhaustFrame } from './exhaust';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -40,6 +41,7 @@ export function coupe(
   color: number,
   environment: T.Texture,
   fumes: ReturnType<typeof exhaustFrame>,
+  slot: number,
 ) {
   const spec = specs[model],
     gt = model === 2,
@@ -52,10 +54,10 @@ export function coupe(
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
   const paint = new T.MeshPhysicalMaterial({
       color,
-      metalness: 0.57,
-      roughness: 0.286,
+      metalness: 0.48,
+      roughness: 0.248,
       clearcoat: 1,
-      clearcoatRoughness: 0.19,
+      clearcoatRoughness: 0.135,
       side: T.DoubleSide,
     }),
     seal = mat(0x1b1f27),
@@ -64,15 +66,15 @@ export function coupe(
   const exhaustMetal = chrome.clone();
   const glass = mat(0x152934, 0.16, 0.174);
   glass.transparent = true;
-  glass.opacity = 0.46;
+  glass.opacity = 0.58;
   glass.depthWrite = false;
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
   for (const [m, weight, blur] of [
-    [paint, 0.122, 0.57],
+    [paint, 0.182, 0.27],
     [chrome, 0.56, 1.42],
-    [exhaustMetal, 0.48, 1.71],
-    [glass, 0.191, 0.31],
+    [exhaustMetal, 0.282, 1.32],
+    [glass, 0.348, 0.25],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -93,8 +95,13 @@ export function coupe(
      vec3 ray=normalize(reflected+radius*mix(.074,.23,smoothstep(.12,.65,-reflected.y)));
      float footprint=length(fwidth(ray))*48.;
      float level=max(cone,log2(max(1.,footprint)));
+     vec3 cell=floor(panel*133.);
+     vec3 micro=fract(cell*vec3(.1031,.1030,.0973));
+     micro+=dot(micro,micro.yzx+33.33);
+     float speck=fract((micro.x+micro.y)*micro.z);
+     float visible=1.-smoothstep(.007,.026,length(fwidth(panel)));
      vec3 envLight=textureLod(localSky,ray,level).rgb;
-     envLight/=1.+.54*envLight;
+     envLight/=1.+.34*envLight;
      float waviness=sin(panel.x*63.+sin(panel.z*94.))*sin(panel.y*52.+panel.z*75.);
      float wear=1.-smoothstep(.09,.64,panel.y);
      float grazing=pow(1.-clamp(dot(dir,normal),0.,1.),4.);
@@ -102,6 +109,9 @@ export function coupe(
      outgoingLight+=diffuseColor.rgb*diffuseSky*.23;
      float coat=(strength+(1.-strength)*grazing*.91)*(1.-.23*wear+.022*waviness);
      outgoingLight=outgoingLight*(1.-coat*.58)+envLight*coat;
+     float dust=visible*smoothstep(.949,.999,speck);
+     outgoingLight+=dust*(.008+.025*wear)*(.34+envLight*.46);
+     outgoingLight*=1.+(speck-.5)*.064*visible;
      // Thin embedded rear demister, attenuated by the pixel footprint.
      ${
        m === glass
@@ -111,6 +121,9 @@ export function coupe(
        float line=1.-smoothstep(.0,aa,abs(fract(filaments)-.5));
        float rear=smoothstep(.72,.84,panel.z)*(1.-smoothstep(.49,.6,abs(panel.x)));
        outgoingLight*=1.-line*rear*min(.22,.008/aa);
+       float edge=1.-smoothstep(.51,.68,abs(panel.x));
+       outgoingLight*=.63+.37*edge;
+       outgoingLight+=vec3(.018,.021,.022)*dust;
        diffuseColor.a+=.31*grazing;
      `
          : ''
@@ -730,8 +743,47 @@ export function coupe(
     line(12, (t) => edging(0.775, 0.87 * (t - 0.5))),
     0.01,
   );
-  mesh(body, new T.TorusGeometry(0.147, 0.021, 6, 28), seal, -0.39, 1.011, -0.391).rotation.x = -0.33;
-  box(body, seal, 0, 0.862, -0.644, 1.453, 0.114, 0.327, 0.053);
+  // Driver, head restraint, dashboard and harness seen through the glass.
+  const cabin = gt ? -0.128 : 0;
+  const ellipsoid = (x: number, y: number, z: number, w: number, h: number, d: number, m: T.Material) => {
+    const shape = new T.SphereGeometry(1, 20, 12);
+    shape.scale(w, h, d);
+    return mesh(body, shape, m, x, y + cabin, z);
+  };
+  for (const k of [-1, 1]) {
+    box(body, seal, k * 0.39, 0.773 + cabin, 0.19, 0.462, 0.621, 0.162, 0.065).rotation.x = 0.187;
+    box(body, smoked, k * 0.39, 1.063 + cabin, 0.191, 0.245, 0.238, 0.126, 0.06).rotation.x = 0.11;
+    box(body, seal, k * 0.39, 0.557 + cabin, -0.069, 0.462, 0.157, 0.581, 0.061);
+  }
+  box(body, seal, 0, 0.862 + cabin, -0.644, 1.453, 0.114, 0.327, 0.053);
+  mesh(body, new T.TorusGeometry(0.147, 0.021, 6, 28), seal, -0.39, 1.011 + cabin, -0.391).rotation.x = -0.33;
+  ellipsoid(-0.39, 0.855, -0.018, 0.205, 0.251, 0.119, seal);
+  ellipsoid(-0.39, 1.119, -0.013, 0.129, 0.15, 0.148, smoked);
+  ellipsoid(-0.39, 1.131, -0.073, 0.126, 0.073, 0.105, seal);
+  for (const k of [-1, 1]) {
+    const x = -0.39 + k * 0.144;
+    strip(
+      body,
+      seal,
+      [
+        [x, 0.915 + cabin, 0.019],
+        [x + k * 0.06, 0.809 + cabin, -0.15],
+        [x, 1.018 + cabin, -0.38],
+      ],
+      0.05,
+    );
+    ellipsoid(x, 1.018, -0.376, 0.043, 0.058, 0.043, smoked);
+    strip(
+      body,
+      lens,
+      [
+        [-0.39 + k * 0.084, 0.973 + cabin, 0.058],
+        [-0.39 + k * 0.077, 0.948 + cabin, -0.096],
+        [-0.39 + k * 0.049, 0.722 + cabin, -0.13],
+      ],
+      0.017,
+    );
+  }
   // Recessed vent blades and panel joins on the rear deck.
   for (const side of [-1, 1]) {
     const seam = line(19, (t) => {
@@ -758,31 +810,49 @@ export function coupe(
       });
       strip(body, smoked, pts, 0.015);
     }
-    box(body, chrome, 0, 0.714, length + 0.026, 0.168, 0.017, 0.025, 0.007);
-    box(body, chrome, 0, 0.684, length + 0.025, 0.093, 0.011, 0.014, 0.004);
   }
-  const plate = document.createElement('canvas');
-  plate.width = 256;
-  plate.height = 64;
-  const ink = plate.getContext('2d')!;
-  ink.fillStyle = '#e0dfcf';
-  ink.fillRect(0, 0, 256, 64);
-  ink.fillStyle = '#152330';
-  ink.font = 'bold 50px monospace';
-  ink.fillText(['VA 267', 'GM 408', 'SN 912'][model], 42, 51);
-  ink.fillStyle = '#274670';
-  ink.fillRect(0, 0, 28, 64);
-  ink.fillStyle = '#eee';
-  ink.font = 'bold 18px monospace';
-  ink.fillText('IV', 3, 53);
-  const tag = new T.CanvasTexture(plate);
-  tag.colorSpace = T.SRGBColorSpace;
-  const enamel = new T.MeshStandardMaterial({ map: tag, roughness: 0.38 });
-  enamel.addEventListener('dispose', () => tag.dispose());
-  const plateY = gt ? 0.539 : muscle ? 0.469 : 0.483;
-  box(body, shell, 0, plateY, length + 0.026, 0.492, 0.138, 0.034);
+  const { plate, letters } = registration(model, slot);
+  const plateY = gt ? 0.523 : muscle ? 0.486 : 0.49;
+  box(body, seal, 0, plateY, length + 0.026, 0.534, 0.152, 0.042, 0.018);
+  // A rolled return under the painted bumper, a recessed valance and
+  // separate surrounds keep the tailpipes anchored in the lower body.
+  const skirt = line(32, (t) => {
+    const x = t * 2 - 1;
+    return [x * half * 0.872, 0.19 + 0.039 * x * x, length - 0.019 - 0.25 * x * x * x * x];
+  });
+  strip(body, smoked, skirt, 0.024);
+  for (const [x, y, z] of exhausts) {
+    const r = muscle ? 0.073 : 0.086;
+    mesh(body, new T.CylinderGeometry(r, r + 0.019, 0.128, 32), seal, x, y, z - 0.084).rotation.x =
+      Math.PI / 2;
+    mesh(body, new T.TorusGeometry(r, 0.012, 8, 32), smoked, x, y, z - 0.023);
+    mesh(body, new T.TorusGeometry(0.051, 0.004, 6, 32), seal, x, y, z - 0.005);
+  }
+  for (const k of [-1, 1]) {
+    const x = k * (muscle ? 0.435 : gt ? 0.624 : 0.49);
+    box(body, lens, x, 0.409, length - 0.009, 0.152, 0.025, 0.02, 0.012);
+    const bolt = mesh(
+      body,
+      new T.TorusGeometry(0.016, 0.004, 5, 14),
+      smoked,
+      k * 0.336,
+      0.488,
+      length + 0.03,
+    );
+    bolt.rotation.y = k * 0.062;
+  }
   batch(body);
-  mesh(body, new T.PlaneGeometry(0.457, 0.114), enamel, 0, plateY, length + 0.044);
+  const reflection = reflectionBody(body, model, stop, led, paint, glass, shell, head);
+  scene.add(reflection.mesh);
+  mesh(body, new T.PlaneGeometry(0.498, 0.124), plate, 0, plateY, length + 0.049);
+  mesh(
+    body,
+    new T.PlaneGeometry(gt ? 0.398 : 0.448, gt ? 0.05 : 0.068),
+    letters,
+    0,
+    gt ? 0.889 : muscle ? 0.747 : 0.708,
+    gt ? length - 0.08 : length + 0.043,
+  ).rotation.x = gt ? -1.27 : 0;
   const wheels = axles.map(([, side], index) => {
     const carrier = new T.Group();
     group.add(carrier);
@@ -806,6 +876,17 @@ export function coupe(
     mesh(rim, new T.CylinderGeometry(0.191, 0.191, 0.012, 36), smoked, side * 0.125).rotation.z = Math.PI / 2;
     box(carrier, lens, side * 0.134, 0.011, 0.165, 0.023, 0.152, 0.053);
     const spokes = [8, 5, 12][model];
+    for (let i = 0; i < 26; i++) {
+      const a = (2 * Math.PI * i) / 26;
+      mesh(
+        rim,
+        new T.CircleGeometry(0.007, 5),
+        seal,
+        side * 0.132,
+        0.166 * Math.cos(a),
+        0.166 * Math.sin(a),
+      ).rotation.y = (side * Math.PI) / 2;
+    }
     for (let i = 0; i < spokes; i++) {
       const a = (i * 2 * Math.PI) / spokes;
       const spoke = box(
@@ -820,6 +901,18 @@ export function coupe(
         0.007,
       );
       spoke.rotation.set(a + 0.087, 0, 0.091 * side);
+      const rib = box(
+        rim,
+        smoked,
+        side * 0.163,
+        0.146 * Math.cos(a),
+        0.146 * Math.sin(a),
+        0.009,
+        0.143,
+        muscle ? 0.027 : 0.012,
+        0.003,
+      );
+      rib.rotation.set(a + 0.1, 0, 0.074 * side);
     }
     for (let i = 0; i < 5; i++) {
       const a = (2 * Math.PI * i) / 5;
@@ -843,9 +936,12 @@ export function coupe(
     }
     w.carrier.add(w.rim);
   });
+  const rolling = wheelExposure(model);
+  const discs = wheels.map(({ carrier }, i) => rolling.add(carrier, axles[i][1]));
   const heat = fumes.attach(body, exhausts);
   return {
     group,
+    reflection: reflection.mesh,
     body,
     exhausts,
     update(q: Car, distance: number, time: number, reduced: boolean) {
@@ -855,6 +951,8 @@ export function coupe(
       group.rotation.y = -q.a;
       stop.color.set(q.brake ? 0xff1e0b : 0xc30c03).multiplyScalar(q.brake ? 4 : 1);
       led.color.set(q.brake ? 0xff5326 : 0xff2508).multiplyScalar(q.brake ? 5 : 1.75);
+      rolling.update(q.v, q.spin);
+      for (const disc of discs) disc.visible = !reduced && q.v > 5.85 && distance < 42;
       const levels = wheels.map(({ carrier, rim }, i) => {
         const w = wheel(q, i),
           h = w.y - q.y;
@@ -869,6 +967,7 @@ export function coupe(
         Math.atan((levels[0] + levels[1] - levels[2] - levels[3]) / (2 * spec.base)) + q.pitch * 0.673;
       body.rotation.z =
         Math.atan((levels[1] + levels[3] - levels[0] - levels[2]) / (1.632 * spec.width)) + q.roll * 0.625;
+      reflection.follow(group, q.brake);
       return hot;
     },
   };
