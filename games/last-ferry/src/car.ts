@@ -54,8 +54,8 @@ export function coupe(
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
   const paint = new T.MeshPhysicalMaterial({
       color,
-      metalness: 0.48,
-      roughness: 0.248,
+      metalness: 0.59,
+      roughness: 0.226,
       clearcoat: 1,
       clearcoatRoughness: 0.135,
       side: T.DoubleSide,
@@ -66,15 +66,15 @@ export function coupe(
   const exhaustMetal = chrome.clone();
   const glass = mat(0x152934, 0.16, 0.174);
   glass.transparent = true;
-  glass.opacity = 0.58;
+  glass.opacity = 0.69;
   glass.depthWrite = false;
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
   for (const [m, weight, blur] of [
-    [paint, 0.213, 0.32],
+    [paint, 0.263, 0.285],
     [chrome, 0.56, 1.42],
     [exhaustMetal, 0.282, 1.32],
-    [glass, 0.418, 0.29],
+    [glass, 0.346, 0.26],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -106,7 +106,7 @@ export function coupe(
      float wear=1.-smoothstep(.09,.64,panel.y);
      float grazing=pow(1.-clamp(dot(dir,normal),0.,1.),4.);
      vec3 diffuseSky=textureLod(localSky,inverseTransformDirection(normal,viewMatrix),4.1).rgb;
-     outgoingLight+=diffuseColor.rgb*diffuseSky*.32;
+     outgoingLight+=diffuseColor.rgb*diffuseSky*.26;
      float coat=(strength+(1.-strength)*grazing*.91)*(1.-.23*wear+.022*waviness);
      outgoingLight=outgoingLight*(1.-coat*.58)+envLight*coat;
      float dust=visible*smoothstep(.949,.999,speck);
@@ -117,6 +117,13 @@ export function coupe(
          ? `
      // Metallic base seen through the clearcoat. Suppress flake highlights
      // once each fragment covers more than one grain.
+     vec3 axisNormal=inverseTransformDirection(normal,viewMatrix);
+     float edgeLight=1.-abs(axisNormal.y);
+     // Coloured aluminium base and a neutral clear varnish. The sky's
+     // elongated reflection falls more steeply over the rear haunches.
+     vec3 metal=envLight*mix(diffuseColor.rgb,vec3(1.),.14);
+     outgoingLight=mix(outgoingLight,outgoingLight*.69+metal*.28,.73*edgeLight);
+     outgoingLight+=metal*.103*smoothstep(-.4,.8,axisNormal.y);
      float flake=smoothstep(.78,.97,speck)*visible;
      outgoingLight+=diffuseColor.rgb*flake*(.01+.31*envLight)*(.25+.75*grazing);
      // A lighter dust deposit follows the sill below the doors.
@@ -129,6 +136,7 @@ export function coupe(
      ${
        m === glass
          ? `
+       outgoingLight*=vec3(.62,.72,.81)+.17*grazing;
        float filaments=panel.z*8.;
        float aa=max(fwidth(filaments),.011);
        float line=1.-smoothstep(.0,aa,abs(fract(filaments)-.5));
@@ -152,6 +160,35 @@ export function coupe(
   const stop = light(0xff381c),
     led = light(0xffb47a),
     head = light(0xffefc2);
+  // Segmented optics under a continuous light guide. Fade the individual
+  // facets below pixel size so distant brake lights never blink on a bend.
+  for (const lightGuide of [stop, led]) {
+    lightGuide.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 guide,incident;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        guide=position;
+        incident=normalMatrix*normal;`,
+        );
+      shader.fragmentShader =
+        'varying vec3 guide,incident;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        float fres=abs(normalize(incident).z);
+        float facet=guide.x*34.+guide.y*31.;
+        float prism=1.-smoothstep(.26,.86,fwidth(facet));
+        float w=abs(fract(facet)-.5);
+        float lens=.49+.94*fres*fres+.16*prism*(1.-2.*smoothstep(.2,.35,w));
+        outgoingLight*=lens;
+        outgoingLight+=vec3(.11,.038,.006)*prism*smoothstep(.35,.47,w)*fres;
+        #include <opaque_fragment>`,
+        );
+    };
+  }
   function mesh(p: T.Object3D, geom: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) {
     const a = new T.Mesh(geom, m);
     a.position.set(x, y, z);
@@ -199,8 +236,9 @@ export function coupe(
     Array.from({ length: steps + 1 }, (_, i) => fn(i / steps));
   const rounded = (v: number) => Math.exp(-v * v);
   const shell = mat(0x242730, 0.06, 0.56),
-    lens = mat(0x640808, 0.27, 0.16),
+    lens = mat(0x841011, 0.255, 0.148),
     smoked = mat(0x303741, 0.38, 0.24);
+  const diffuser = lens.clone();
   const lip = muscle ? 0.985 : gt ? 0.851 : 0.906;
   const waist = (z: number) => {
     const t = z / length,
@@ -315,13 +353,16 @@ export function coupe(
         if (gt && Math.abs(j) < 2) continue;
         box(body, seal, j * 0.151, 0.228, length - 0.06, 0.017, 0.117, 0.15, 0.008).rotation.x = -0.21;
       }
-      if (gt)
+      if (gt) {
+        // Rolled metal edge and the shadow seam under the light bar.
+        band(0.59, 0.604, 0.946, seal, 0.027);
+        band(0.756, 0.761, 0.947, chrome, 0.022);
         for (let j = 0; j < 2; j++) {
           const pts = line(36, (t) => {
             const u = 2 * t - 1;
             return trim(u * 0.95, 0.691 + 0.095 * u * u - j * 0.046, 0.031);
           });
-          strip(body, lens, pts, 0.032);
+          strip(body, diffuser, pts, 0.032);
           strip(
             body,
             j ? stop : led,
@@ -329,6 +370,7 @@ export function coupe(
             j ? 0.009 : 0.014,
           );
         }
+      }
     }
     for (const sign of [-1, 1]) {
       if (end < 0) {
@@ -390,7 +432,7 @@ export function coupe(
         for (let j = 0; j < 3; j++) {
           const u = sign * (0.49 + 0.158 * j);
           const [x, y, z] = trim(u, 0.765, 0.017);
-          const lamp = box(body, lens, x, y, z, 0.112, 0.224, 0.061, 0.028);
+          const lamp = box(body, diffuser, x, y, z, 0.112, 0.224, 0.061, 0.028);
           lamp.rotation.y = sign * 0.205;
           lamp.rotation.z = -sign * 0.16;
           for (const side of [-1, 1]) {
@@ -416,7 +458,7 @@ export function coupe(
           for (const [m, radius, depth, thick] of [
             [seal, r, 0.0, 0.023],
             [chrome, r, 0.011, 0.01],
-            [lens, r * 0.74, 0.021, 0.028],
+            [diffuser, r * 0.74, 0.021, 0.028],
             [stop, r * 0.77, 0.039, 0.012],
             [led, r * 0.64, 0.042, 0.006],
           ] as const) {
@@ -839,7 +881,7 @@ export function coupe(
     mesh(body, new T.CylinderGeometry(r, r + 0.019, 0.128, 32), seal, x, y, z - 0.084).rotation.x =
       Math.PI / 2;
     mesh(body, new T.TorusGeometry(r, 0.012, 8, 32), smoked, x, y, z - 0.023);
-    mesh(body, new T.TorusGeometry(0.051, 0.004, 6, 32), seal, x, y, z - 0.005);
+    mesh(body, new T.TorusGeometry(0.051, 0.004, 6, 32), smoked, x, y, z - 0.005);
   }
   for (const k of [-1, 1]) {
     const x = k * (muscle ? 0.435 : gt ? 0.624 : 0.49);
@@ -962,6 +1004,7 @@ export function coupe(
       exhaustMetal.emissive.setRGB(0.29 * hot, 0.13 * hot, 0.084 * hot);
       group.position.set(q.x, q.y, -q.z);
       group.rotation.y = -q.a;
+      diffuser.emissive.setRGB(q.brake ? 0.203 : 0.023, 0.0007, 0.0002);
       stop.color.set(q.brake ? 0xff1e0b : 0xc30c03).multiplyScalar(q.brake ? 4 : 1);
       led.color.set(q.brake ? 0xff5326 : 0xff2508).multiplyScalar(q.brake ? 5 : 1.75);
       rolling.update(q.v, q.spin);

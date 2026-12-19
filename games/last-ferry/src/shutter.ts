@@ -2,18 +2,20 @@ import * as T from 'three';
 
 // Short radial exposure for the periphery, with a stationary optical
 // response for the centre. Work in display space before the separate HUD.
-export function shutter(scene: T.Scene) {
+export function shutter(scene: T.Scene, camera: T.PerspectiveCamera, sun: T.Vector3) {
   const speed = { value: 0 };
   const source = { value: new T.FramebufferTexture(1, 1) };
   const size = new T.Vector2();
+  const solar = new T.Vector3();
   const material = new T.ShaderMaterial({
-    uniforms: { speed, source, resolution: { value: size } },
+    uniforms: { speed, source, solar: { value: solar }, resolution: { value: size } },
     depthWrite: false,
     depthTest: false,
     transparent: true,
     vertexShader: `varying vec2 v;
    void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `varying vec2 v;uniform sampler2D source;uniform float speed;uniform vec2 resolution;
+    uniform vec3 solar;
     vec3 shine(vec3 p){
       vec3 hot=max(vec3(.0),p-.565);
       return hot*hot;
@@ -49,9 +51,30 @@ export function shutter(scene: T.Scene) {
       // Scatter highlights into the darker adjacent pixels. Preserve black
       // detail at the tyre contacts, and saturation in the brake lamps.
       linear+=halo*.069*(1.-smoothstep(.04,.77,luma));
-      linear=mix(vec3(luma),linear,.947);
+      linear=mix(vec3(luma),linear,.965);
       vec3 base=sqrt(max(linear,vec3(.0)))*falloff;
-      base+=.043*base*(1.-base)+vec3(.012,.014,.017)*(1.-base);
+      // Keep the black toe soft and give the shoulder more headroom
+      // for bright reflections against a cool, shaded surface.
+      base+=.31*base*(1.-base)*(base-.37);
+      base+=vec3(.009,.013,.018)*(1.-base);
+      base*=vec3(1.014,1.,.991);
+      // Veiling glare only where the actual sun is visible in the
+      // resolved image. Branches, tunnel walls and ridges are occluders.
+      if(solar.z>0.){
+        vec2 delta=solar.xy-v;
+        float reach=length(delta*vec2(resolution.x/resolution.y,1.));
+        if(reach<.66){
+          vec2 stride=radius*pixel*4.;
+          float gate=0.;
+          for(int i=0;i<7;i++){
+            vec3 centre=texture2D(source,solar.xy+d*stride).rgb;
+            gate+=smoothstep(.81,.985,dot(centre,vec3(.36,.51,.13)));
+            d=mat2(.62349,.78183,-.78183,.62349)*d;
+          }
+          float veil=.051/(.061+reach)*(1.-smoothstep(.16,.66,reach));
+          base+=vec3(1.,.626,.31)*(1.-base)*veil*gate*.142857*solar.z;
+        }
+      }
       gl_FragColor=vec4(base,1.);
     }`,
   });
@@ -60,6 +83,12 @@ export function shutter(scene: T.Scene) {
   quad.renderOrder = 30;
   quad.onBeforeRender = (renderer) => {
     renderer.getDrawingBufferSize(size);
+    solar.copy(sun).transformDirection(camera.matrixWorldInverse);
+    if (solar.z < -0.28) {
+      solar.applyMatrix4(camera.projectionMatrix).multiplyScalar(0.5).addScalar(0.5);
+      const edge = Math.min(solar.x, solar.y, 1 - solar.x, 1 - solar.y);
+      solar.z = T.MathUtils.smoothstep(edge, 0.012, 0.07);
+    } else solar.z = 0;
     if (source.value.image.width !== size.x || source.value.image.height !== size.y) {
       source.value.dispose();
       source.value = new T.FramebufferTexture(size.x, size.y);

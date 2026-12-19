@@ -6,7 +6,7 @@ export function surface(scene: T.Scene) {
   const clock = { value: 0 },
     quality = { value: 1 },
     light = { value: 1 };
-  const glint = { value: new T.Vector3(-0.83, 0.49, -0.28).normalize() };
+  const glint = { value: new T.Vector3(-0.281, 0.217, -0.926).normalize() };
   const brakes = { value: new Float32Array(7) };
   const fleet = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const fittings = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
@@ -54,7 +54,7 @@ export function surface(scene: T.Scene) {
       uniforms,
       vertexShader: `varying vec3 world;
  void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
-      fragmentShader: `uniform sampler2D reflection;uniform mat4 seaVP;uniform float clock;uniform vec3 glint;
+      fragmentShader: `uniform sampler2D field;uniform sampler2D reflection;uniform mat4 seaVP;uniform float clock;uniform vec3 glint;
  varying vec3 world;
  // Attenuate the slope, not the colour, as a wave approaches the pixel footprint.
  float wave(vec2 p,vec2 k,float speed){
@@ -66,26 +66,40 @@ export function surface(scene: T.Scene) {
  vec2 p=world.xz;
  vec3 eye=normalize(cameraPosition-world);
  float reach=length(cameraPosition-world);
- vec2 slope=vec2(.026,.013)*wave(p,vec2(.38,.18),1.1)
-   +vec2(-.013,.021)*wave(p,vec2(-.53,.85),-1.67)
+ // Break the long crests with travelling groups of short ripples.
+ // All three frequencies live on the water, not in screen coordinates.
+ vec2 swell=texture2D(field,(p*.31+vec2(.16,.29)*clock)/256.).rg-.5;
+ vec2 wind=texture2D(field,(p*1.72+vec2(.53,-.42)*clock+1.6*swell)/256.).ba-.5;
+ vec2 capillary=texture2D(field,(p*7.7+vec2(-1.3,-1.7)*clock+1.7*wind)/256.).rg-.5;
+ p+=1.42*swell+.34*wind;
+ vec2 slope=.068*swell+.093*wind+.11*capillary
+   +vec2(.016,.008)*wave(p,vec2(.38,.18),1.1)
+   +vec2(-.009,.013)*wave(p,vec2(-.53,.85),-1.67)
    +vec2(.012,-.024)*wave(p,vec2(1.7,-3.4),2.95)
    +vec2(-.028,.01)*wave(p,vec2(-6.9,2.5),-4.9)
    +vec2(.007,.015)*wave(p,vec2(7.3,15.1),6.3);
+ float footprint=length(fwidth(world.xz));
+ // Above the wave Nyquist limit, average specular energy over the
+ // unresolved slope distribution rather than sampling a point glint.
+ float unresolved=smoothstep(.044,.69,footprint);
+ slope*=1.-.49*unresolved;
  vec3 n=normalize(vec3(slope.x,1.,slope.y));
  vec4 clip=seaVP*vec4(world,1.);
  vec2 uv=clip.xy/clip.w*.5+.5;
  vec2 shift=(mat3(viewMatrix)*vec3(slope.x,0.,slope.y)).xy;
  shift.y+=dot(eye.xz,slope);
- uv+=shift*vec2(.17,.25)*smoothstep(0.,.05,min(uv.y,1.-uv.y));
+ uv+=shift*vec2(.113,.17)*smoothstep(0.,.05,min(uv.y,1.-uv.y));
  // A grazing pixel covers a long strip of water even close to the camera.
  // Filter the reflected image over that footprint as well as filtering waves.
- float footprint=length(fwidth(world.xz));
- float blur=1.05+smoothstep(13.,151.,reach)*1.78+smoothstep(.035,.48,footprint)*.43;
+ float blur=1.21+smoothstep(17.,163.,reach)*1.59+smoothstep(.035,.48,footprint)*.43;
  vec3 r=textureLod(reflection,clamp(uv,.004,.996),blur).rgb;
  float fresnel=.021+.979*pow(1.-clamp(dot(n,eye),.0,1.),5.);
- vec3 ocean=mix(vec3(.008,.102,.127),vec3(.014,.064,.092),smoothstep(10.,90.,reach));
- float shine=pow(max(0.,dot(reflect(-eye,n),glint)),138.);
- vec3 col=mix(ocean,r,.105+.69*fresnel)+vec3(1.,.66,.31)*shine*1.85;
+ vec3 ocean=mix(vec3(.009,.097,.119),vec3(.017,.069,.104),smoothstep(10.,90.,reach));
+ vec3 specNormal=normalize(mix(n,vec3(0.,1.,0.),.53+.32*unresolved));
+ float shine=pow(max(0.,dot(reflect(-eye,specNormal),glint)),71.)*.45;
+ r=r/(1.+.54*r);
+ vec3 col=mix(ocean,r,.085+.62*fresnel)+vec3(1.,.63,.32)*shine*1.05;
+ col*=1.+dot(swell,vec2(.16,.218))+dot(wind,vec2(.117,.148));
  col+=vec3(.29,.55,.63)*dot(slope,vec2(.37,.73));
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
@@ -148,6 +162,7 @@ export function surface(scene: T.Scene) {
  float s=lane.x,x=lane.y,edge=lane.z;
 
  float footprint=max(length(dFdx(lane.yx)),length(dFdy(lane.yx)));
+ vec2 across=normalize(vec2(dFdy(x)*dFdx(wp.z)-dFdx(x)*dFdy(wp.z),dFdx(x)*dFdy(wp.x)-dFdy(x)*dFdx(wp.x)));
  float fine=1.-smoothstep(.008,.054,footprint);
  float noiseFine=(grain(lane.yx*62.)-.5)*fine;
  float stain=grain(lane.yx*vec2(.78,.16));
@@ -157,19 +172,19 @@ export function surface(scene: T.Scene) {
  float aged=grain(lane.yx*vec2(.36,.079));
  float drain=smoothstep(.4,.76,aged*.69+stain*.31+.076*grit+.07*tar);
  float trail=smoothstep(.01,.43,abs(abs(mod(x,3.8)-1.9)-.78));
- float damp=(.114+drain*.89)*(.64+.36*trail);
+ float damp=(.043+drain*.84)*(.57+.43*trail);
  wet=max(wet,damp)*smoothstep(-1.,0.,lane.w);
  vec3 stone=mix(vec3(.071,.076,.077),vec3(.066,.061,.054),smoothstep(779.,805.,s));
  float aggregate=grain(lane.yx*24.8)-.5;
  float grains=aggregate*(1.-smoothstep(.024,.084,footprint));
- stone*=.49+noiseFine*.62+stain*.43+grit*.28+tar*.21+aged*.25+grains*.29;
+ stone*=.49+noiseFine*.62+stain*.43+grit*.28+tar*.21+aged*.25+grains*.38;
  float repair=max(abs(x-2.6*sin(floor(s/24.)*7.))-.98,abs(mod(s,24.)-14.)-2.8)+grit*.071;
  stone*=.72+.28*smoothstep(-.021,.027+footprint,repair);
  float crack=abs(mod(x+stain*.11+grit*.023,3.79)-1.94);
  stone*=.78+.22*smoothstep(.003,.029+footprint,crack);
  float tracks=abs(mod(x,3.8)-1.9);
  float polished=1.-smoothstep(.06,.48,abs(tracks-.78)+grit*.12);
- stone*=1.-.19*polished*(.35+.63*tar+.29*stain);
+ stone*=1.-.27*polished*(.35+.63*tar+.29*stain);
  // Thin tar repairs with worn lips. The footprint softens distant seams.
  float lip=abs(repair+.03*grains);
  stone+=vec3(.014,.012,.009)*(1.-smoothstep(.012,.065+footprint,lip))*fine;
@@ -189,12 +204,15 @@ export function surface(scene: T.Scene) {
    stone=vec3(.084,.079,.071)*(.39+.61*slot);
  }
  if(abs(s-210.)<.055||abs(s-490.)<.055||abs(s-797.)<.055||abs(s-982.)<.055)stone=vec3(.045);
- diffuseColor.rgb=stone*(1.-wet*.51);
+ // Polished patches retain pools in shallow dips, but the
+ // lip of a repair and coarse stones interrupt the reflection.
+ wet*=clamp(.95+.22*grit+.29*grains-.26*(1.-smoothstep(.0,.11,lip)),.42,1.);
+ diffuseColor.rgb=stone*(1.-wet*.58);
  `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nroughnessFactor=.81-.071*tar-.47*wet+.062*grit-.053*polished;',
+          '#include <roughnessmap_fragment>\nroughnessFactor=.81-.071*tar-.386*wet+.108*grit-.048*polished;',
         )
         .replace(
           '#include <normal_fragment_maps>',
@@ -202,7 +220,7 @@ export function surface(scene: T.Scene) {
  // Aggregate breaks up direct light, but the water film fills its pores.
  vec2 chipslope=vec2(grains+.58*grit,noiseFine-.71*grit);
  vec3 ripple=mat3(viewMatrix)*vec3(chipslope.x,0.,chipslope.y);
- normal=normalize(normal+ripple*(.25-.18*wet));`,
+ normal=normalize(normal+ripple*(.32-.207*wet));`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -221,17 +239,26 @@ export function surface(scene: T.Scene) {
  }
  if(tunnelLight>.0){
     // Reflected strip lights follow the spacing of the actual fixtures.
-    float falloff=exp(-.15*pow(abs(abs(x)-4.),2.));
-    float pool=.58+.42*cos((s-2.)*.785398);
-    float sideGlow=exp(-.97*edge);
-    float polish=.68+.32*tar;
-    outgoingLight*=mix(1.,.55+.19*pool+.12*trail,tunnelLight);
-    outgoingLight+=tunnelLight*polish*(vec3(.05,.042,.034)*falloff*pool+vec3(.11,.047,.009)*sideGlow);
+    float crossRoad=abs(x)-4.;
+    float advance=mod(s+2.,8.)-4.;
+    float pool=1./(1.+.218*crossRoad*crossRoad+.082*advance*advance);
+    float sideGlow=exp(-.98*edge);
+    float polish=.27+.47*tar+.29*stain+.18*grit+.17*trail;
+    // The apparent streak of a ceiling strip follows the eye's angle
+    // of incidence. Intersect the reflected view with the fixture plane.
+    vec3 incoming=normalize(wp-cameraPosition);
+    vec3 refl=reflect(incoming,inverseTransformDirection(normal,viewMatrix));
+
+    float dxLamp=abs(refl.y*crossRoad+dot(refl.xz,across)*6.58*sign(x));
+    float spec=exp(-dxLamp*1.78)*smoothstep(.025,.31,refl.y)*polish;
+    vec3 ceiling=diffuseColor.rgb*vec3(.158,.21,.286);
+    outgoingLight=mix(outgoingLight,ceiling+.34*outgoingLight/(1.+7.*outgoingLight),tunnelLight);
+    outgoingLight+=tunnelLight*(polish*(vec3(.041,.045,.054)*pool*pool+vec3(.09,.029,.006)*sideGlow)+vec3(.074,.052,.034)*spec);
  }
  for(int i=0;i<7;i++){
   vec4 car=fleet[i], dims=fittings[i];
   vec2 delta=wp.xz-car.xy;
-  if(dot(delta,delta)>96.||dims.y<=0.)continue;
+  if(dims.y<=0.||dot(delta,delta)>((i==0)?522.:145.))continue;
   vec2 local=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
   float ao=1.-smoothstep(.72,1.56,length(local/(dims.xy*vec2(1.29,1.51))));
   float tyres=1.-smoothstep(.08,.42,length(abs(local)-dims.xy));
@@ -239,15 +266,18 @@ export function surface(scene: T.Scene) {
   vec2 plume=vec2(abs(local.x)-dims.z,local.y-dims.y-.92);
   outgoingLight+=vec3(.083,.029,.012)*dims.w*exp(-dot(plume*vec2(3.82,2.66),plume*vec2(3.82,2.66)));
   if(i==0){
-    float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
-    outgoingLight+=vec3(.009,.008,.007)*beam;
+    float forward=-local.y;
+    float spread=max(1.,1.16+.16*forward);
+    float focus=(abs(local.x)-.78)/spread;
+    float beam=exp(-focus*focus)*smoothstep(2.4,6.1,forward)*(1.-smoothstep(9.,19.5,forward));
+    outgoingLight+=vec3(.78,.89,1.)*beam*(.009+.069*tunnelLight)*(.56+.42*tar+.31*grit+.34*stain);
   }
   // Two streaks under each braking car, anchored to the rear axle.
   // Widen along the wet driving line, retain only a small diffuse pool on dry tarmac.
   vec2 lamp=vec2(abs(local.x)-.82*dims.x, local.y-dims.y-1.07);
   float tail=exp(-length(lamp*vec2(4.1-.92*wet,1.94-1.16*wet)));
-  float sheen=(.075+wet*(.66+.48*tar+.36*grit))*(.084+brakes[i]*.89);
-  outgoingLight+=vec3(.86,.031,.004)*tail*sheen;
+  float sheen=(.031+.042*tunnelLight+wet*(.35+.24*tar+.25*grit))*(.078+brakes[i]*.69);
+  outgoingLight+=vec3(.86,.031,.004)*tail*sheen*(1.-.91*ao);
  }
  #include <opaque_fragment>`,
         );

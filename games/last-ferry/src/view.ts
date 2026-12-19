@@ -18,9 +18,9 @@ export function view(canvas: HTMLCanvasElement) {
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
-  scene.fog = new T.FogExp2(art ? 0xa2b4c8 : 0xbad2df, 0.00208);
-  const sun = new T.DirectionalLight(art ? 0xffdbac : 0xffffff, art ? 6.46 : 1.75);
-  const fill = new T.HemisphereLight(art ? 0xc0dbff : 0xffffff, 0x8e7e6a, art ? 1.19 : 1.72);
+  scene.fog = new T.FogExp2(art ? 0x91a7bc : 0xbad2df, 0.00189);
+  const sun = new T.DirectionalLight(art ? 0xffce9a : 0xffffff, art ? 9.32 : 1.75);
+  const fill = new T.HemisphereLight(art ? 0xb6d5ff : 0xffffff, 0x827360, art ? 1.04 : 1.72);
   scene.add(sun, sun.target, fill);
   const bounce = new T.DirectionalLight(0xffdaca, 0.24);
   bounce.position.set(-3, 5, 6);
@@ -41,7 +41,7 @@ export function view(canvas: HTMLCanvasElement) {
     return lamp;
   });
   const land = surface(scene),
-    terrain = world(scene, land.field);
+    terrain = world(scene, land.field, land.sun);
   land.light.value = +art;
   const env = new T.WebGLCubeRenderTarget(128, {
     type: T.HalfFloatType,
@@ -106,7 +106,7 @@ export function view(canvas: HTMLCanvasElement) {
     previousS = -10,
     trackIndex = 0;
   const wake = spray(scene);
-  const exposure = shutter(scene);
+  const exposure = shutter(scene, camera, land.sun);
   const fumes = exhaustFrame();
   const models = new Map<number, ReturnType<typeof coupe>>();
   const paints = [0xda4216, 0x36526b, 0xe09025, 0xc4c7bc, 0x512c58, 0x137067, 0x991728];
@@ -322,7 +322,7 @@ export function view(canvas: HTMLCanvasElement) {
         lamp.position.set(v.x, v.y + 6.44, -v.z);
         lamp.intensity = inside * weight * 83;
       });
-      fill.intensity = (art ? 1.31 : 1.72) - 0.38 * inside;
+      fill.intensity = (art ? 1.19 : 1.72) - 0.38 * inside;
       renderer.toneMappingExposure = 1.24 + 0.16 * inside;
       land.clock.value = garage ? land.clock.value + dt : r.time;
 

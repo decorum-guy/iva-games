@@ -1,3 +1,5 @@
+import { kiosk, pierWalk } from './promenade';
+import { coastline } from './capes';
 import { ridges } from './atmosphere';
 import * as T from 'three';
 import { glazing } from './glazing';
@@ -102,7 +104,45 @@ function landscapeMaterials() {
   solid.addEventListener('dispose', () => plaster.dispose());
   return { stone, leaves, leaf, solid };
 }
-export function world(scene: T.Scene, field: T.Texture) {
+// Carry the station, elevation and lateral distance of each tunnel
+// segment into its material. The baked fixture pools continue beyond
+// the moving shadow camera, where an outdoor light would leak inside.
+function tunnelLining(solid: T.MeshStandardMaterial) {
+  const panel = solid.clone();
+  panel.onBeforeCompile = (shader, renderer) => {
+    solid.onBeforeCompile(shader, renderer);
+    shader.vertexShader =
+      'attribute vec4 section;varying vec4 tunnelPos;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      tunnelPos=section+vec4(position*vec3(1.,1.,-1.)*dims,0.);`,
+      );
+    shader.fragmentShader =
+      'varying vec4 tunnelPos;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      float height=tunnelPos.y;
+      float station=mod(tunnelPos.z+2.,8.)-4.;
+      float across=abs(tunnelPos.x)-4.;
+      float longitudinal=max(abs(station)-1.48,0.);
+      float offsetUp=6.56-height;
+      float pool=1./(1.+.39*longitudinal*longitudinal+.18*across*across+.096*offsetUp*offsetUp);
+      float strip=exp(-abs(height-1.55)*3.2)*smoothstep(6.7,7.9,abs(tunnelPos.x));
+      vec3 ambient=vec3(.084,.103,.155)+vec3(.77,.54,.32)*pool;
+      vec3 bounce=diffuseColor.rgb*ambient*(.37+.63*smoothstep(.15,1.3,height));
+      bounce+=vec3(.078,.024,.004)*strip*smoothstep(7.84,8.08,abs(tunnelPos.x));
+      vec3 spec=reflectedLight.directSpecular;
+      outgoingLight=mix(outgoingLight,bounce+spec/(1.+8.*spec),tunnelPos.w);
+      #include <opaque_fragment>`,
+      );
+  };
+  return panel;
+}
+
+export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
   let seed = 1979;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(),
@@ -127,16 +167,30 @@ export function world(scene: T.Scene, field: T.Texture) {
     shader.fragmentShader = 'varying vec2 vBark;\n' + shader.fragmentShader;
   };
   const { leaves, leaf, stone, solid } = landscapeMaterials();
-  const batches = new Map<string, { g: T.BufferGeometry; glow: boolean; items: number[] }>();
+  const lining = tunnelLining(solid);
+  const batches = new Map<
+    string,
+    { g: T.BufferGeometry; glow: boolean; items: number[]; sections: number[] }
+  >();
   const dummy = new T.Object3D();
-  function put(g: T.BufferGeometry, c: number, p: T.Vector3, w: number, h: number, d: number, glow = false) {
+  function put(
+    g: T.BufferGeometry,
+    c: number,
+    p: T.Vector3,
+    w: number,
+    h: number,
+    d: number,
+    glow = false,
+    section?: number[],
+  ) {
     const cell = g === leaf || g === trunk || g === rock ? 96 : 185;
-    const id = [g.id, glow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join();
+    const id = [g.id, !!section, glow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join();
     let batch = batches.get(id);
-    if (!batch) batches.set(id, (batch = { g, glow, items: [] }));
+    if (!batch) batches.set(id, (batch = { g, glow, items: [], sections: [] }));
     dummy.position.copy(p);
     dummy.scale.set(w, h, d);
     dummy.updateMatrix();
+    if (section) batch.sections.push(...section);
     batch.items.push(...dummy.matrix.elements, c);
   }
   function block(
@@ -154,7 +208,17 @@ export function world(scene: T.Scene, field: T.Texture) {
   ) {
     const v = offset(p, 0, x);
     dummy.rotation.set(grade, -p.a, tilt, 'YXZ');
-    put(g, c, new T.Vector3(v.x, v.y + y, -v.z), w, h, d, glow);
+    const covered = !glow && g === cube ? tunnel(p) : 0;
+    put(
+      g,
+      c,
+      new T.Vector3(v.x, v.y + y, -v.z),
+      w,
+      h,
+      d,
+      glow,
+      covered > 0 ? [x, y, p.u, covered] : undefined,
+    );
   }
   const tree = growTrees(dummy, put, trunk, leaf);
   // Randomised bedding and broken scree stop at the shoulder. Avoid placing
@@ -225,9 +289,10 @@ export function world(scene: T.Scene, field: T.Texture) {
       const u = i / count;
       const arc = u + 0.013 * noise(u, 13) + 0.002 * noise(u, 37);
       const ridge =
-        63 +
-        layer * 54 +
-        (22 + layer * 16) * noise(arc, 11) +
+        49 +
+        layer * 68 +
+        (24 + layer * 17) * noise(arc, 11) +
+        (11 + layer * 7) * noise(arc, 6) +
         24 * noise(arc, 29) +
         14 * noise(u, 63) +
         7 * noise(u, 151) +
@@ -242,7 +307,7 @@ export function world(scene: T.Scene, field: T.Texture) {
           0.55 * noise(valley + 0.003 * t, 87) +
           0.29 * noise(valley - 0.004 * t, 179) +
           0.16 * noise(u + 0.011 * t, 337);
-        const r = 537 + layer * 147 + 186 * t + fold * 26;
+        const r = 529 + layer * 143 + (201 - 23 * layer) * t + fold * (32 + 5 * layer);
         const y = -21 + t * (ridge + fold * 9) + 3.2 * noise(valley + 0.013 * t, 193);
         verts.push(r * Math.cos(a), y, r * Math.sin(a));
         const color = new T.Color([0x435949, 0x51616c, 0x807c78][layer]);
@@ -260,18 +325,20 @@ export function world(scene: T.Scene, field: T.Texture) {
     geo.computeVertexNormals();
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.mist = { value: 0.045 + 0.106 * layer };
+      shader.uniforms.mist = { value: 0.048 + 0.066 * layer };
       shader.uniforms.field = { value: field };
+      shader.uniforms.glint = { value: sun };
       shader.vertexShader =
         'varying vec3 slope;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n slope=position;');
       shader.fragmentShader =
-        'varying vec3 slope;uniform sampler2D field;uniform float mist;\n' +
+        'varying vec3 slope;uniform sampler2D field;uniform float mist; uniform vec3 glint;\n' +
         shader.fragmentShader.replace('#include <opaque_fragment>', ridges);
     };
     hills.add(new T.Mesh(geo, m));
   }
   scene.add(hills);
+  coastline(scene, field);
   // The western breakwater is visible from the promenade and the old town.
   const pier = at(city.roads.AB, 0);
   for (let i = -26; i < 21; i++) {
@@ -539,7 +606,11 @@ export function world(scene: T.Scene, field: T.Texture) {
           continue;
         }
         if (Math.abs(curve) > 0.093 && Math.sign(curve) === -k && i % 3 === 0) {
-          block(p, x, 1.54, 1.26, 1.21, 0.11, 0x14202c);
+          // Galvanised stem, rolled rim and a two-sided reflective plate.
+          block(p, x, 0.853, 0.098, 1.4, 0.085, 0x787777);
+          block(p, x, 1.54, 1.258, 1.238, 0.066, 0x969187);
+          block(p, x, 1.54, 1.193, 1.173, 0.106, 0x121c25);
+          for (const j of [-1, 1]) block(p, x - j * 0.498, 1.54, 0.034, 0.047, 0.118, 0xd4c59e);
           for (const side of [-1, 1])
             for (const sign of [-1, 1]) {
               const u = offset(p, side * 0.069) as Sample;
@@ -547,9 +618,13 @@ export function world(scene: T.Scene, field: T.Texture) {
             }
         }
         if (!wild && i % 8 === 0 && clear(11)) {
+          block(p, x + 0.38 * k, 0.68, 0.258, 1.36, 0.26, steel);
+          block(p, x + 0.38 * k, 1.211, 0.269, 0.079, 0.268, 0x847e76);
           block(p, x + 0.38 * k, 4, 0.14, 8, 0.14, steel);
+          block(p, x + 0.008 * k, 7.56, 0.082, 1.11, 0.1, steel, k * 0.76);
           block(p, x - k * 1.16, 7.97, 3.22, 0.13, 0.2, steel);
-          block(p, x - k * 2.3, 7.87, 1.08, 0.11, 0.29, 0xffe7ba, 0, true);
+          block(p, x - k * 2.29, 7.912, 1.26, 0.162, 0.4, 0x474747);
+          block(p, x - k * 2.3, 7.814, 0.998, 0.046, 0.287, 0xffe7ba, 0, true);
         }
         if (k === 1 || wild || (id === 'GA' && k === -1)) {
           if (!clear(14) || !clear(23)) continue;
@@ -572,12 +647,9 @@ export function world(scene: T.Scene, field: T.Texture) {
               for (let j = 0; j < 4; j++) block(p, k * (10.38 + j * 0.16), 0.63, 0.136, 0.08, 1.81, 0x955834);
               block(p, k * 10.98, 0.97, 0.11, 0.43, 1.87, 0x754733, -k * 0.16);
             }
-            if (i % 7 === 0) {
-              block(p, k * 14, 1.52, 2.3, 3.19, 3.84, 0x28354a);
-              block(p, k * 14, 2.28, 2.34, 0.84, 3.9, 0x435254);
-              block(p, k * 14, 3.22, 3.2, 0.26, 4.32, 0xb94e34);
-            }
+            if (i % 7 === 0) kiosk(block, pane, p, k, i);
           }
+          if (id === 'BC') pierWalk(block, leaf, p, i, grade);
           block(p, 16 * k, -0.75, 16, 1.41, 4.7, wild ? 0x534e32 : 0x957e6b, 0, false, grade);
           // The west quay meets the open channel at G. Carry the promenade
           // down to the water and wrap the coping around the exposed end.
@@ -783,10 +855,25 @@ export function world(scene: T.Scene, field: T.Texture) {
   }
   const lit = new T.MeshBasicMaterial();
   const cells: T.InstancedMesh[] = [];
-  for (const { g, items, glow } of batches.values()) {
+  for (const { g, items, glow, sections } of batches.values()) {
+    const geometry = sections.length ? g.clone() : g;
+    if (sections.length)
+      geometry.setAttribute('section', new T.InstancedBufferAttribute(new Float32Array(sections), 4));
     const mesh = new T.InstancedMesh(
-      g,
-      glow ? lit : g === pane ? glass : g === leaf ? leaves : g === rock ? stone : g === trunk ? bark : solid,
+      geometry,
+      sections.length
+        ? lining
+        : glow
+          ? lit
+          : g === pane
+            ? glass
+            : g === leaf
+              ? leaves
+              : g === rock
+                ? stone
+                : g === trunk
+                  ? bark
+                  : solid,
       items.length / 17,
     );
     const tint = new T.Color();

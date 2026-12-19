@@ -104,8 +104,11 @@ export function foliage(random: () => number) {
       .replace(
         '#include <opaque_fragment>',
         `
-      float backlit=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),3.);
-      outgoingLight+=diffuseColor.rgb*(.295+.76*backlit)*vec3(1.,.98,.61);
+      float backlit=pow(max(0.,dot(normalize(vViewPosition),-directionalLights[0].direction)),6.);
+      outgoingLight+=diffuseColor.rgb*(.253+.85*backlit)*vec3(1.,.98,.61);
+      // Thin blades and outer leaflets transmit more of the warm key.
+      float membrane=vein*smoothstep(.22,.96,length(uvLeaf));
+      outgoingLight+=diffuseColor.rgb*vec3(2.46,1.29,.34)*backlit*backlit*membrane;
       #include <opaque_fragment>
     `,
       );
