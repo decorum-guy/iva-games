@@ -120,7 +120,7 @@ export function surface(scene: T.Scene) {
  float aa=min(.09,fwidth(edge)*.78+.007);
  float line=1.-smoothstep(.076-aa,.076+aa,abs(edge-.62));
  float dash=(1.-smoothstep(.065-aa,.065+aa,abs(x)))*(1.-smoothstep(2.9,3.1,mod(s,8.)));
- 
+
  vec3 ink=mix(vec3(.98,.67,.28),vec3(.85,.86,.76),step(1.,edge));
  stone=mix(stone,ink,max(line,dash)*(.82+.12*noiseFine));
  if(edge<.24)stone=mix(vec3(.75,.65,.47),vec3(.26,.135,.07),step(1.,mod(s,2.)));
