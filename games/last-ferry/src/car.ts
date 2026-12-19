@@ -1,3 +1,4 @@
+import type { exhaustFrame } from './exhaust';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { specs, wheel, type Car } from './race';
@@ -33,7 +34,13 @@ function batch(root: T.Group) {
 const V = T.Vector3;
 // Section stations are measured from the
 // axle midpoint, positive aft. Build the wheel openings into the sill itself.
-export function coupe(scene: T.Scene, model: number, color: number, environment: T.Texture) {
+export function coupe(
+  scene: T.Scene,
+  model: number,
+  color: number,
+  environment: T.Texture,
+  fumes: ReturnType<typeof exhaustFrame>,
+) {
   const spec = specs[model],
     gt = model === 2,
     muscle = model === 1;
@@ -56,14 +63,14 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
     chrome = mat(0xc2c9ce, 0.86, 0.2);
   const glass = mat(0x182332, 0.3, 0.12);
   glass.transparent = true;
-  glass.opacity = 0.58;
+  glass.opacity = 0.69;
   glass.depthWrite = false;
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
   for (const [m, weight, blur] of [
-    [paint, 0.16, 1.15],
+    [paint, 0.127, 1.58],
     [chrome, 0.66, 1.45],
-    [glass, 0.41, 0.85],
+    [glass, 0.36, 1.22],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.localSky = { value: environment };
@@ -135,14 +142,14 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
   const line = (steps: number, fn: (t: number) => number[]) =>
     Array.from({ length: steps + 1 }, (_, i) => fn(i / steps));
   const rounded = (v: number) => Math.exp(-v * v);
-  const shell = mat(0x07090d, 0.06, 0.56),
+  const shell = mat(0x14171c, 0.06, 0.56),
     lens = mat(0x640808, 0.27, 0.16),
-    smoked = mat(0x1a2129, 0.38, 0.24);
+    smoked = mat(0x303741, 0.38, 0.24);
   const lip = muscle ? 0.985 : gt ? 0.851 : 0.906;
   const waist = (z: number) => {
     const t = z / length,
       flank = rounded((Math.abs(z) - axle) / 0.65);
-    return half * (0.937 + 0.063 * flank + (gt ? 0.031 * t : 0) - (0.04 + (muscle ? 0 : 0.028)) * t ** 8);
+    return half * (0.937 + 0.063 * flank + (gt ? 0.031 * t : 0) - (0.032 + (muscle ? 0 : 0.011)) * t ** 8);
   };
   const height = (z: number, u: number) => {
     const t = z / length;
@@ -157,8 +164,15 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
       (gt ? 0.09 : 0.024) * swell * u * u
     );
   };
-  const roundEnd = (u: number) => (muscle ? 0.071 : 0.123) * u * u + (muscle ? 0.077 : 0.147) * u ** 8;
-  const deck = (z: number, u: number) => [waist(z) * u, height(z, u), z - roundEnd(u) * (z / length) ** 15];
+  const roundEnd = (u: number) => (muscle ? 0.071 : 0.094) * u * u + (muscle ? 0.077 : 0.124) * u ** 8;
+  const deck = (z: number, u: number) => [
+    waist(z) * u,
+    height(z, u),
+    z -
+      roundEnd(u) *
+        Math.sign(z) *
+        Math.max(0, (Math.abs(z) - axle - 0.306) / (length - axle - 0.306)) ** 1.43,
+  ];
   const sill = (z: number) => {
     const gap = Math.abs(Math.abs(z) - axle);
     return gap < 0.403
@@ -169,7 +183,7 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
     const [x, y, d] = deck(z, 1);
     const s = sill(z);
     return [
-      sign * (x + 0.012 * Math.sin(t * Math.PI) - 0.042 * t ** 2 - 0.017 * rounded((t - 0.61) / 0.19)),
+      sign * (x + 0.012 * Math.sin(t * Math.PI) - 0.064 * t ** 2 - 0.017 * rounded((t - 0.61) / 0.19)),
       y + (s - y) * t,
       d,
     ];
@@ -240,7 +254,7 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
       if (gt || muscle) band(0.37, 0.42, 0.89, seal, 0.014);
       for (let j = -4; j <= 4; j++) {
         if (gt && Math.abs(j) < 2) continue;
-        box(body, seal, j * 0.151, 0.229, length - 0.004, 0.017, 0.147, 0.169, 0.008).rotation.x = -0.21;
+        box(body, seal, j * 0.151, 0.228, length - 0.06, 0.017, 0.117, 0.15, 0.008).rotation.x = -0.21;
       }
       if (gt)
         for (let j = 0; j < 2; j++) {
@@ -384,12 +398,12 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
       line(24, (u) => edging(t, 2 * u - 1)),
       0.012,
     );
-  for (let i = 1; i <= 8; i++)
+  for (let i = 1; i <= 6; i++)
     strip(
       body,
       seal,
-      line(15, (u) => edging(0.773 + i * 0.023, (2 * u - 1) * 0.92)),
-      0.002,
+      line(15, (u) => edging(0.773 + i * 0.031, (2 * u - 1) * 0.92)),
+      0.0012,
     );
   const exhausts: number[][] = [];
   for (const sign of [-1, 1]) {
@@ -451,7 +465,7 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
     );
     const seam = (z: number, t: number) => {
       const [x, y, d] = sideAt(z, t, sign);
-      return [x + sign * 0.002, y, d];
+      return [x + sign * 0.0012, y, d];
     };
     strip(
       body,
@@ -535,7 +549,7 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
           0.25;
     }
     const pipe = sign * (gt ? 0.109 : muscle ? 0.677 : 0.582),
-      py = gt ? 0.354 : 0.278;
+      py = gt ? 0.354 : 0.319;
     for (const dx of muscle ? [-0.081, 0.081] : [0]) {
       const x = pipe + dx;
       mesh(
@@ -567,6 +581,35 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
   );
   mesh(body, new T.TorusGeometry(0.147, 0.021, 6, 28), seal, -0.39, 1.011, -0.391).rotation.x = -0.33;
   box(body, seal, 0, 0.862, -0.644, 1.453, 0.114, 0.327, 0.053);
+  // Recessed vent blades and panel joins on the rear deck.
+  for (const side of [-1, 1]) {
+    const seam = line(19, (t) => {
+      const z = 1.44 + (length - 1.51) * t;
+      const [x, y, d] = deck(z, side * (0.821 - 0.111 * t));
+      return [x, y + 0.002, d];
+    });
+    strip(body, seal, seam, 0.004);
+    for (let i = 0; i < 4; i++) {
+      const y = 0.395 + i * 0.032;
+      const pts = line(8, (t) => {
+        const u = side * (0.742 + t * 0.176);
+        const [x, , z] = face(1, u, (height(length, u) - y) / (height(length, u) - sill(length)));
+        return [x, y + 0.031 * t, z + 0.006];
+      });
+      strip(body, seal, pts, 0.011);
+    }
+  }
+  if (!gt && !muscle) {
+    for (let j = -7; j <= 7; j++) {
+      const pts = line(5, (t) => {
+        const [x, y, z] = deck(1.67 + t * 0.126, j * 0.056);
+        return [x, y + 0.004, z];
+      });
+      strip(body, smoked, pts, 0.015);
+    }
+    box(body, chrome, 0, 0.714, length + 0.026, 0.168, 0.017, 0.025, 0.007);
+    box(body, chrome, 0, 0.684, length + 0.025, 0.093, 0.011, 0.014, 0.004);
+  }
   const plate = document.createElement('canvas');
   plate.width = 256;
   plate.height = 64;
@@ -649,11 +692,14 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
     }
     w.carrier.add(w.rim);
   });
+  const heat = fumes.attach(body, exhausts);
   return {
     group,
     body,
     exhausts,
-    update(q: Car, distance = 0) {
+    update(q: Car, distance: number, time: number, reduced: boolean) {
+      const hot = heat(q, time, reduced, distance);
+      chrome.emissive.setRGB(0.14 * hot, 0.056 * hot, 0.023 * hot);
       group.position.set(q.x, q.y, -q.z);
       group.rotation.y = -q.a;
       stop.color.set(q.brake ? 0xff1e0b : 0xc30c03).multiplyScalar(q.brake ? 4 : 1);
@@ -672,6 +718,7 @@ export function coupe(scene: T.Scene, model: number, color: number, environment:
         Math.atan((levels[0] + levels[1] - levels[2] - levels[3]) / (2 * spec.base)) + q.pitch * 0.61;
       body.rotation.z =
         Math.atan((levels[1] + levels[3] - levels[0] - levels[2]) / (1.632 * spec.width)) + q.roll * 0.55;
+      return hot;
     },
   };
 }

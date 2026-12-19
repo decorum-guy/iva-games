@@ -17,7 +17,7 @@ function landscapeMaterials() {
     return tex;
   }
   const spray = paint(256, (c) => {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 117; i++) {
       const a = 2.4 * i,
         rad = Math.sqrt(rand()) * 98;
       const x = 128 + rad * Math.cos(a),
@@ -28,15 +28,15 @@ function landscapeMaterials() {
       c.moveTo(128, 147);
       c.quadraticCurveTo(x, 147, x, y);
       c.stroke();
-      for (let j = 0; j < 44; j++) {
-        const l = 35 + (256 - y) * 0.11 + rand() * 30;
+      for (let j = 0; j < 29; j++) {
+        const l = 41 + (256 - y) * 0.098 + rand() * 31;
         c.fillStyle = 'hsl(69,23%,' + l + '%)';
         c.beginPath();
         c.ellipse(
           x + rand() * 36 - 18,
           y + rand() * 33 - 16,
-          2 + rand() * 5,
-          1.7 + rand() * 2,
+          1.7 + rand() * 4,
+          1.2 + rand() * 1.89,
           rand() * Math.PI,
           0,
           Math.PI * 2,
@@ -77,24 +77,83 @@ function landscapeMaterials() {
     bumpScale: 0.15,
     roughness: 0.94,
   });
-  const leaves = new T.MeshLambertMaterial({ map: spray, alphaTest: 0.38, side: T.DoubleSide });
+  const leaves = new T.MeshLambertMaterial({
+    map: spray,
+    alphaTest: 0.31,
+    alphaToCoverage: true,
+    emissive: 0x101405,
+    side: T.DoubleSide,
+  });
   stone.addEventListener('dispose', () => layers.dispose());
   leaves.addEventListener('dispose', () => spray.dispose());
-  return { stone, leaves };
+  // Mortar, water streaks and worn lower edges are projected in metres.
+  const plaster = paint(512, (c) => {
+    c.fillStyle = '#dbd9d4';
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4700; i++) {
+      const x = rand() * 512,
+        y = rand() * 512;
+      c.fillStyle = i % 3 ? '#44392b09' : '#ffffff30';
+      c.fillRect(x, y, rand() * 4, rand() ** 4 * 90);
+    }
+    const im = c.getImageData(0, 0, 512, 512);
+    for (let i = 0; i < im.data.length; i += 4) {
+      const v = (rand() - 0.5) * 52;
+      for (let j = 0; j < 3; j++) im.data[i + j] += v;
+    }
+    c.putImageData(im, 0, 0);
+    for (let j = 0; j < 4; j++) {
+      const y = j * 128;
+      c.fillStyle = '#514a4160';
+      c.fillRect(0, y, 512, 1.4);
+      c.fillStyle = '#fff6';
+      c.fillRect(0, y + 2, 512, 1.2);
+      for (let i = 0; i < 2; i++) {
+        const x = i * 256 + 36 + (j % 2) * 112;
+        c.fillStyle = '#41362d55';
+        c.fillRect(x, y, 1.5, 128);
+        for (const dy of [12, 116]) {
+          c.beginPath();
+          c.arc(x + 13, y + dy, 2, 0, 7);
+          c.fill();
+        }
+      }
+    }
+  });
+  const solid = new T.MeshStandardMaterial({ map: plaster, roughness: 0.83 });
+  solid.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `
+    vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+    vec3 p=(position+.5)*dims;
+    vec2 plane=abs(normal.y)>.5?p.xz:abs(normal.z)>.5?p.xy:p.zy;
+    vMapUv=plane/4.+fract(instanceMatrix[3].xz*.037);`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+     #include <color_fragment>
+     diffuseColor.rgb*=.87+.29*smoothstep(.0,.48,fract(vMapUv.y*4.));`,
+    );
+  };
+  solid.addEventListener('dispose', () => plaster.dispose());
+  return { stone, leaves, solid };
 }
 export function world(scene: T.Scene) {
   let seed = 1979;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(),
-    rock = new T.IcosahedronGeometry(1, 1),
+    rock = new T.IcosahedronGeometry(1, 2),
     leaf = new T.PlaneGeometry(1, 1);
-  const { leaves, stone } = landscapeMaterials();
+  const trunk = new T.CylinderGeometry(0.24, 0.56, 1, 7);
+  const { leaves, stone, solid } = landscapeMaterials();
   const pos = rock.getAttribute('position');
   for (let j = 0; j < pos.count; j++) {
     const x = pos.getX(j),
       y = pos.getY(j),
       z = pos.getZ(j);
-    const r = 1 + 0.14 * Math.sin(x * 13 + y * 7 + z * 6);
+    const r = 1 + 0.125 * Math.sin(x * 7 + y * 3 + z * 6) + 0.057 * Math.sin(y * 24 + x * 9);
     pos.setXYZ(j, x * r, y * r, z * r);
   }
   rock.computeVertexNormals();
@@ -127,59 +186,93 @@ export function world(scene: T.Scene) {
     put(g, c, new T.Vector3(v.x, v.y + y, -v.z), w, h, d, glow);
   }
   function tree(p: Sample, x: number) {
-    const h = 5 + rand() * 4;
-    block(p, x, h / 2 - 1, 0.4, h + 2, 0.43, 0x49342c, 0.11 * Math.sign(x));
-    for (const branch of [-1, 1])
-      block(p, x + branch * 1.2, h * 0.79, 0.21, h * 0.72, 0.21, 0x482f23, -branch * 0.56);
-    for (let i = 0; i < 20; i++) {
-      const a = i * 2.4,
-        r = 3.74 * Math.sqrt(i / 20),
-        tilt = rand() - 0.5;
-      const anchor = offset(p, Math.sin(a) * r, x + Math.cos(a) * r - Math.sign(x) * 1.16) as Sample;
-      anchor.a += a;
-      block(
-        anchor,
-        0,
-        h + 3.4 - r * 0.71 + rand() * 1.35,
-        4.1 + rand() * 2,
-        3.4 + rand() * 1.4,
-        1,
-        [0x335424, 0x557630, 0x899834, 0x2f5636][i % 4],
-        tilt,
-        false,
-        (rand() - 0.5) * 1.9,
-        leaf,
-      );
+    const side = Math.sign(x),
+      h = 4.3 + rand() * 4.8;
+    const tall = rand() < 0.25,
+      spread = tall ? 1.7 : 3.1 + rand() * 1.9;
+    const bend = (0.035 + rand() * 0.128) * side;
+    const stem = offset(p, 0, x);
+    const root = new T.Vector3(stem.x, stem.y - 0.18, -stem.z);
+    const point = (d: number, s: number, y: number) => {
+      const t = offset(p, s, x + d - y * bend);
+      return new T.Vector3(t.x, t.y + y, -t.z);
+    };
+    const limb = (a: T.Vector3, b: T.Vector3, r: number) => {
+      dummy.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      put(trunk, 0x665140, a.clone().lerp(b, 0.5), r, a.distanceTo(b), r);
+    };
+    limb(root, point(0, 0, h), 0.32 + rand() * 0.34);
+    const tone = rand() < 0.5 ? [0x4e6338, 0x829342, 0x8a9941] : [0x345c42, 0x54763d, 0x78834b];
+    for (let j = 0; j < 7; j++) {
+      const a = 2.4 * j + rand() * 0.43,
+        r = spread * (0.51 + 0.43 * rand());
+      const dx = Math.cos(a) * r,
+        dz = Math.sin(a) * r;
+      const top = h * (0.88 + rand() * 0.27) + 0.61,
+        fork = point(dx * 0.43, dz * 0.57, top * 0.81);
+      limb(point(0, 0, h * (0.43 + rand() * 0.26)), fork, 0.21);
+      limb(fork, point(dx, dz, top), 0.136);
+      limb(fork, point(dx * 0.82 - dz * 0.44, dz * 0.68 + dx * 0.44, top + 0.74), 0.102);
+      for (let n = 0; n < 4; n++) {
+        const v = n === 3 ? 0.31 : 1,
+          y = top + rand() * 0.93 + (n === 3 ? (tall ? 4 : 1.7) : 0);
+        const sprig = point(dx * v + rand() - 0.5, dz * v + rand() - 0.5, y);
+        dummy.rotation.set((rand() - 0.5) * 1.81, n * 1.45 + a, rand() - 0.5, 'YXZ');
+        put(leaf, tone[n % 3], sprig, (tall ? 2.42 : 3.17) + rand(), (tall ? 5.41 : 3.34) + rand(), 1);
+      }
     }
   }
   const hills = new T.Group();
   for (let layer = 0; layer < 3; layer++) {
     const verts: number[] = [],
+      colors: number[] = [],
       idx: number[] = [];
-    for (let i = 0; i <= 580; i++) {
-      const phi = (i / 580) * Math.PI * 2,
-        r = 590 + layer * 180;
-      const x = Math.cos(phi) * r,
-        z = Math.sin(phi) * r;
-      const y =
-        28 +
-        layer * 54 +
-        (21 + layer * 17) * Math.sin(phi * 8 + layer * 3) +
-        17 * Math.cos(21 * phi + layer) +
-        rand() * 12;
-      verts.push(x, -180, z, x, y, z);
-      const j = i * 2;
-      if (i) idx.push(j - 2, j - 1, j, j - 1, j + 1, j);
+    const count = 512;
+    for (let i = 0; i <= count; i++) {
+      const phi = (2 * Math.PI * i) / count;
+      const ridge =
+        48 +
+        layer * 58 +
+        Math.sin(5 * phi + layer * 1.7) * (16 + layer * 16) +
+        Math.cos(14 * phi + layer) * 17 +
+        Math.sin(phi * 37) * 6 +
+        Math.sin(phi * 71) * 3;
+      for (let j = 0; j <= 10; j++) {
+        const t = j / 10,
+          a = phi + 0.043 * (1 - t) * Math.sin(7 * phi);
+        const fold =
+          Math.cos(32 * phi + layer + 0.8 * t) +
+          0.52 * Math.sin(77 * phi + 5 * t) +
+          0.31 * Math.sin(141 * phi + t);
+        const r = 384 + layer * 215 + 139 * t + fold * 16;
+        const y = -21 + t * (ridge + fold * 12 + Math.sin(191 * phi) * 3.6);
+        verts.push(r * Math.cos(a), y, r * Math.sin(a));
+        const color = new T.Color([0x435949, 0x51616c, 0x807c78][layer]);
+        if (t > 0.63 + 0.09 * fold) color.lerp(new T.Color(0xb3aea0), layer === 2 ? 0.74 : 0.26);
+        color.multiplyScalar(0.8 + 0.16 * fold + 0.18 * t);
+        colors.push(color.r, color.g, color.b);
+        const v = i * 11 + j;
+        if (i && j) idx.push(v - 12, v - 1, v, v - 12, v, v - 11);
+      }
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     geo.setIndex(idx);
-    hills.add(
-      new T.Mesh(
-        geo,
-        new T.MeshBasicMaterial({ side: T.DoubleSide, color: [0x685c72, 0x946d78, 0xba8582][layer] }),
-      ),
-    );
+    geo.computeVertexNormals();
+    const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.mist = { value: 0.29 + 0.16 * layer };
+      shader.fragmentShader =
+        'uniform float mist;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+     outgoingLight=mix(outgoingLight,vec3(.86,.79,.716),mist);
+     #include <opaque_fragment>`,
+        );
+    };
+    hills.add(new T.Mesh(geo, m));
   }
   scene.add(hills);
   // The western breakwater is visible from the promenade and the old town.
@@ -187,12 +280,19 @@ export function world(scene: T.Scene) {
   for (let i = -26; i < 21; i++) {
     const base = offset(pier, i * 20, -297 + Math.sin(i * 0.24) * 28) as Sample;
     const h = 13 + rand() * 31 + (i % 7 === 0 ? 27 : 0);
-    block(base, 0, -4, 94, 3, 22, 0x433b4a);
-    block(base, 0, h / 2 - 4, 21, h, 18, [0x594456, 0x695364, 0x464661][Math.abs(i) % 3]);
-    block(base, 0, h - 4, 17, 3, 10, 0x3d3c51);
-    for (let j = 0; j < h - 7; j += 3) {
-      for (let k = -1; k <= 1; k++)
-        if (rand() > 0.37) block(offset(base, k * 5) as Sample, 10.56, j, 1, 1.4, 3.9, 0xffbc7d, 0, true);
+    block(base, 0, -5, 34, 5, 24, 0x56514a);
+    const c = [0x9c8376, 0x9f9487, 0x796d65, 0xb4a493][Math.abs(i) % 4];
+    block(base, 0, h / 2 - 4, 20, h, 17, c);
+    block(base, 0, h - 4, 21, 0.84, 18, 0x514a47);
+    block(base, 0, h - 2.5, 11, 3, 10, 0x504e51);
+    for (let j = 0; j < h - 5; j += 3.4) {
+      block(base, 10.1, j, 1, 1.93, 16.5, 0x384150);
+      block(base, 10.6, j - 1.21, 1.7, 0.29, 17, 0xb8a88d);
+      for (let k = -2; k <= 2; k++) {
+        const bay = offset(base, k * 3.17) as Sample;
+        block(bay, 10.64, j, 0.23, 2.2, 0.31, c);
+        if (rand() < 0.17) block(offset(bay, 1.28) as Sample, 10.61, j, 0.15, 1.6, 1.9, 0xd8ad78, 0, true);
+      }
     }
   }
   // A sunset observation wheel. Spokes and gondolas share the same hub.
@@ -261,8 +361,28 @@ export function world(scene: T.Scene) {
         block(p, x, 0.49, 0.26, 0.063, 4.24, 0xbda789, 0, false, grade);
         if (i % 2 === 0) block(p, x - k * 0.16, 0.31, 0.08, 0.14, 0.34, 0xffc881, 0, true);
         block(p, x, 0.72, 0.39, 0.089, 4.26, steel, 0, false, grade);
-        block(p, x, 0.81, 0.16, 0.12, 0.32, i % 3 ? 0xf9ebc3 : gold, 0, true);
+        block(p, x, 0.78, 0.12, 0.069, 0.21, i % 3 ? 0xf9ebc3 : gold, 0, true);
+        if (urban && k < 0 && id !== 'GA') {
+          block(p, x - 1.02, -p.y * 0.5 - 1, 2.54, p.y + 2.1, 4.67, 0x756859, 0, false, grade);
+          if (i % 4 === 0 && i % 16 !== 0) tree(p, -9.08);
+          for (let j = 0; j < 2; j++)
+            block(
+              offset(p, j * 2) as Sample,
+              x - 3.34,
+              -p.y - 0.57,
+              1.89,
+              1 + rand(),
+              2.24,
+              0x665a4e,
+              0,
+              false,
+              rand(),
+              rock,
+            );
+        }
         if (covered) {
+          block(p, x - k * 0.12, 6.21, 2.41, 0.36, 4.57, 0x58504a, k * 0.69, false, grade);
+          if (i % 3 === 0) block(p, x, 3.83, 0.28, 5.95, 0.23, 0x453c3c);
           block(p, x + k * 0.6, 3.1, 1.04, 8, 4.45, 0x73675d, 0, false, grade);
           block(p, x, 1.55, 0.15, 0.16, 4.15, 0xff9734, 0, true, grade);
           continue;
@@ -318,7 +438,15 @@ export function world(scene: T.Scene) {
               block(shrub, 0, 0.47, 2.7, 1.2 + rand(), 1, 0x7c8b29, 0.18, false, 0.14, leaf);
             }
           }
-          if (i % 4 === 1) tree(p, 11.55 * k);
+          if (i % 4 === 1 || (urban && i % 8 === 3)) tree(p, (10.27 + rand() * 2) * k);
+          if (urban || wild) {
+            block(p, k * 9.68, 0.26, 1.44, 0.47, 4.25, 0x716251, 0, false, grade);
+            for (let j = 0; j < 5; j++) {
+              const bush = offset(p, j * 0.85 - 1.7, k * (9.53 + rand() * 0.4)) as Sample;
+              bush.a += rand() * Math.PI;
+              block(bush, 0, 0.61, 2.54, 0.91 + rand() * 0.73, 1, 0x849443, 0.17, false, 0.19, leaf);
+            }
+          }
           if (i % 3 === 1 && wild) tree(p, 16.3 * k);
           if (urban) {
             block(p, 9 * k, 0.085, 1.12, 0.16, 4.14, 0xc4b09a, 0, false, grade);
@@ -330,67 +458,74 @@ export function world(scene: T.Scene) {
             }
             if (i % 7 === 0) {
               block(p, k * 14, 1.52, 2.3, 3.19, 3.84, 0x28354a);
-              block(p, k * 14, 2.28, 2.34, 0.84, 3.9, 0xffb45d, 0, true);
+              block(p, k * 14, 2.28, 2.34, 0.84, 3.9, 0x435254);
               block(p, k * 14, 3.22, 3.2, 0.26, 4.32, 0xb94e34);
             }
           }
           block(p, 16 * k, -0.75, 16, 1.41, 4.7, wild ? 0x70643f : 0x957e6b, 0, false, grade);
           if (urban && i % 6 === 0 && clear(33)) {
-            const h = 11 + Math.floor(rand() * 9) * 3;
+            const floors = 3 + Math.floor(rand() ** 2 * 6),
+              h = floors * 3.23 + 3.4;
+            const render = [0xcdb795, 0x9b6850, 0xdecbaa, 0x968982, 0x728585][Math.floor(rand() * 5)];
+            const awning = [0x763c2b, 0x3e5548, 0xbd894a][Math.floor(rand() * 3)];
+            const line = 20 + rand() * 2.4;
+            block(p, k * (line + 8), h / 2 - 3, 16, h + 6, 20, render);
+            block(p, k * (line + 8), h + 0.18, 16.93, 0.42, 20.7, 0x6f635a);
+            block(p, k * (line + 8), h + 1, 10, 2.4, 12, 0x877267);
+            for (const d of [-6, 3.3])
+              block(offset(p, d) as Sample, k * (line + 6), h + 1.1, 1, 3.7, 1.3, 0x74554a);
             for (const sign of [-1, 1]) {
-              const side = offset(p, sign * 10.56) as Sample;
-              for (let j = 4; j < h - 1; j += 3) {
-                block(side, 30 * k, j, 14, 1.81, 0.13, 0x253847);
-                for (let bay = -2; bay <= 2; bay++) {
-                  if (rand() > 0.6) block(side, (30 + bay * 2.7) * k, j, 2.28, 1.58, 0.16, 0xffc985, 0, true);
-                  block(side, (31.3 + bay * 2.7) * k, j, 0.24, 2, 0.22, 0x86786a);
-                }
+              const side = offset(p, sign * 10.14) as Sample;
+              for (let f = 1; f <= floors; f++) {
+                const y = 1.57 + f * 3.23;
+                block(side, k * (line + 8), y, 13.8, 1.87, 0.27, 0x324250);
+                block(side, k * (line + 8), y - 1, 14.3, 0.14, 0.59, 0xbda68c);
               }
+              for (let j = 0; j <= 5; j++)
+                block(side, k * (line + 1.1 + 2.76 * j), h / 2, 0.74, h, 0.54, render);
             }
-            block(p, 30 * k, h / 2 - 3, 16, h + 6, 21, [0xc38a6c, 0xb6ac98, 0x805a57, 0x526071][i % 4], 0);
-            block(p, 30 * k, h + 0.32, 17, 0.7, 22, 0x473e41);
-            block(p, 28 * k, h + 1.34, 8, 2.5, 8, 0x4f545c);
-            block(p, 21.4 * k, 2.68, 2.44, 0.28, 20, i % 3 ? 0xa53322 : 0xe9b550);
-            block(p, 21.69 * k, 1.26, 0.65, 2.6, 18, 0x151f2b);
-            for (let l = -3; l <= 3; l++) {
-              const bay = offset(p, l * 3.05) as Sample;
-              block(bay, 21.6 * k, h / 2, 0.96, h, 0.26, 0xb0a18d);
-              if (l % 2) block(bay, 21.28 * k, 1.1, 0.23, 1.71, 2.51, 0xffc27e, 0, true);
-            }
-            for (let j = 4; j < h - 1; j += 3) {
-              if ((i / 6) % 3 !== 1) {
-                for (const z of [-6, 3]) {
-                  const terrace = offset(p, z) as Sample;
-                  block(terrace, 21.17 * k, j - 1, 1.85, 0.25, 5.61, 0xd2b695);
-                  block(terrace, 20.32 * k, j - 0.49, 0.12, 0.8, 5.5, 0x344d57);
-                  block(terrace, 20.32 * k, j - 0.05, 0.14, 0.09, 5.6, 0xe1c387);
-                  for (const d of [-2.63, 0, 2.63])
-                    block(offset(terrace, d) as Sample, 20.25 * k, j - 0.5, 0.08, 0.93, 0.09, steel);
-                }
+            const long = rand() < 0.49;
+            for (let j = -2; j <= 2; j++) {
+              const bay = offset(p, j * 3.94) as Sample;
+              const trim = offset(bay, -1.88) as Sample;
+              block(trim, (line - 0.21) * k, h / 2, 0.65, h, 0.62, render);
+              block(bay, (line - 0.08) * k, 1.49, 0.26, 2.78, 3.45, 0x283441);
+              block(bay, (line - 0.91) * k, 2.77, 2.01, 0.16, 3.47, awning, k * 0.15);
+              block(bay, (line - 1.87) * k, 2.57, 0.11, 0.28, 3.47, awning);
+              block(bay, (line - 0.28) * k, 1.34, 0.21, 2.62, 0.085, 0xa3927d);
+              for (let f = 1; f <= floors; f++) {
+                const y = 1.57 + f * 3.23;
+                const tint = rand();
+                block(
+                  bay,
+                  (line - 0.061) * k,
+                  y,
+                  0.21,
+                  2.19,
+                  2.46,
+                  tint < 0.1 ? 0xe6b472 : tint < 0.47 ? 0x4d5b5c : 0x283b47,
+                  0,
+                  tint < 0.1,
+                );
+                block(bay, (line - 0.21) * k, y, 0.127, 2.24, 0.104, 0xa29682);
+                block(bay, (line - 0.24) * k, y + 1.14, 0.61, 0.19, 2.81, render);
+                block(bay, (line - 0.22) * k, y - 1.19, 0.57, 0.22, 2.73, 0x9a8470);
+                if (j % 2 === 0 || long) {
+                  block(bay, (line - 0.91) * k, y - 1.28, 2, 0.21, 3.78, 0xc5b394);
+                  block(bay, (line - 1.84) * k, y - 0.66, 0.089, 0.93, 3.7, 0x455457);
+                  block(bay, (line - 1.86) * k, y - 0.17, 0.13, 0.086, 3.81, 0xbcb4a1);
+                  if (rand() < 0.42) block(bay, (line - 1.93) * k, y - 0.47, 0.31, 0.42, 1.72, 0x604935);
+                } else
+                  for (const d of [-1.38, 1.38])
+                    block(offset(bay, d) as Sample, k * (line - 0.32), y, 0.28, 2.19, 0.43, awning);
               }
-              block(p, 21.75 * k, j - 1, 0.68, 0.18, 20, 0x574539);
-              block(p, 21.94 * k, j, 0.2, 1.79, 19, 0x283e4f);
-              for (let l = -2; l <= 2; l++)
-                if (rand() > 0.43)
-                  block(
-                    offset(p, l * 3.8) as Sample,
-                    21.8 * k,
-                    j,
-                    0.13,
-                    1.53,
-                    2.78,
-                    rand() < 0.5 ? 0xfac07a : 0xffe5a1,
-                    0,
-                    true,
-                  );
             }
           }
         }
       }
     }
   }
-  const solid = new T.MeshStandardMaterial({ roughness: 0.79 }),
-    lit = new T.MeshBasicMaterial();
+  const lit = new T.MeshBasicMaterial();
   const cells: T.InstancedMesh[] = [];
   for (const { g, items, glow } of batches.values()) {
     const mesh = new T.InstancedMesh(
@@ -408,7 +543,7 @@ export function world(scene: T.Scene) {
     cells.push(mesh);
   }
   return (x: number, y: number, z: number, range: number) => {
-    hills.position.set(x, y, -z);
+    hills.position.set(x * 0.924 + 90, y * 0.38, -z * 0.924 + 31);
     for (const m of cells) {
       const b = m.boundingSphere!;
       m.visible = Math.hypot(x - b.center.x, z + b.center.z) < range + b.radius;

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { angle, at, clamp, city, dist, tunnel, offset, type Sample } from './roads';
-import { car, wheel, type Race } from './race';
+import { exhaustFrame } from './exhaust';
+import { specs, car, wheel, type Race } from './race';
 import { coupe } from './car';
 import { world } from './world';
 import { surface } from './surface';
@@ -87,12 +88,13 @@ export function view(canvas: HTMLCanvasElement) {
   );
   spray.frustumCulled = false;
   scene.add(spray);
+  const fumes = exhaustFrame();
   const models = new Map<number, ReturnType<typeof coupe>>();
   const paints = [0xda4216, 0x36526b, 0xe09025, 0xc4c7bc, 0x512c58, 0x137067, 0x991728];
   function model(i: number, m: number) {
     const key = i * 3 + m;
     if (!models.has(key))
-      models.set(key, coupe(scene, m, i ? paints[i] : [0xcb4318, 0x224c81, 0xd6ba76][m], env.texture));
+      models.set(key, coupe(scene, m, i ? paints[i] : [0xd44115, 0x224c81, 0xd6ba76][m], env.texture, fumes));
     return models.get(key)!;
   }
   const marker = new T.Group();
@@ -138,19 +140,6 @@ export function view(canvas: HTMLCanvasElement) {
     o.position.set(p.x, p.y + h, -p.z);
     o.rotation.y = -p.a;
   }
-  const flashes = Array.from({ length: 2 }, (_, i) => {
-    const glow = new T.Sprite(
-      new T.SpriteMaterial({
-        map: softness,
-        color: 0x2dcdff,
-        transparent: true,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    marker.add(glow);
-    return { glow, k: i ? 1 : -1 };
-  });
   let heading = 0,
     scale = 1,
     slow = 0,
@@ -200,8 +189,8 @@ export function view(canvas: HTMLCanvasElement) {
       const dir = a + Math.atan2(p.side, Math.max(6, p.v)) * 0.38 + delta * 0.28;
       heading = hard || reset ? a : heading + angle(dir - heading) * (1 - Math.exp(-dt * 9));
       const kick = reduced ? 0 : clamp(q.boost * 2) * clamp((2.45 - q.boost) * 6);
-      const range = 6.12 + narrow * 2.32 + kick * 0.29;
-      const rise = 2.52 + narrow * 1.8;
+      const range = 6.23 + narrow * 2.32 + kick * 0.29;
+      const rise = 2.34 + narrow * 1.8;
       const look = hard ? a : heading + delta * 0.31;
       const grade = (ahead.y - p.y) / 19;
       const y = p.y + rise - range * grade;
@@ -225,7 +214,7 @@ export function view(canvas: HTMLCanvasElement) {
         camera.position.set(p.x - range * Math.sin(heading), y, -p.z + range * Math.cos(heading));
         camera.lookAt(
           p.x + 10 * Math.sin(look),
-          p.y - 0.77 - narrow * 2.7 + grade * 10,
+          p.y - 0.83 - narrow * 2.7 + grade * 10,
           -p.z - 10 * Math.cos(look),
         );
         camera.rotateZ(reduced ? 0 : -p.roll * 0.18);
@@ -234,11 +223,16 @@ export function view(canvas: HTMLCanvasElement) {
       terrain(p.x, p.y, p.z, land.quality.value ? 490 : 350);
       for (const m of models.values()) m.group.visible = false;
       const visible = (garage ? [studio] : r.grid).filter((v) => !v.finish || v === q);
+      fumes.begin();
+      for (const fit of land.fittings.value) fit.set(0, 0, 0, 0);
       const cars = visible
         .filter((v) => dist(v, p) < 220)
         .map((v) => {
           const m = model(v.id, v === studio ? q.model : v.model);
-          m.update(v, dist(v, p));
+          const hot = m.update(v, dist(v, p), r.time, reduced);
+          const spec = specs[v === studio ? q.model : v.model];
+          land.fleet.value[v.id].set(v.x, -v.z, Math.cos(v.a), Math.sin(v.a));
+          land.fittings.value[v.id].set(spec.width * 0.408, spec.base * 0.5, Math.abs(m.exhausts[0][0]), hot);
           return m;
         });
       const line = r.mode === 'free' ? r.nav : r.route.line;
@@ -262,18 +256,12 @@ export function view(canvas: HTMLCanvasElement) {
         m.visible = item.owner < 0 && dist(item, p) < 280;
         place(m, item, 1.7 + Math.sin(r.time * 3) * 0.16);
       });
-      for (const { k, glow } of flashes) {
-        const rear = offset(q, -[2.14, 2.43, 2.39][q.model], k * [0.58, 0.71, 0.11][q.model]);
-        glow.visible = !!q.boost;
-        glow.position.set(rear.x, rear.y + 0.35, -rear.z);
-        glow.scale.setScalar(1 + 0.28 * Math.sin(r.time * 83));
-      }
       sun.target.position.set(p.x + 14 * Math.sin(a), p.y, -p.z - 14 * Math.cos(a));
       sun.position.copy(sun.target.position).add(new T.Vector3(63, 31, -72));
       fill.intensity = (art ? 1.32 : 1.72) - 0.76 * tunnel(p.road);
       renderer.toneMappingExposure = 1.32 + 0.56 * tunnel(p.road);
       land.clock.value += dt;
-      land.car.value.set(p.x, -p.z, Math.cos(a), Math.sin(a));
+
       if (reset) {
         birth.fill(-10);
         stripe.setDrawRange(0, 0);
@@ -359,6 +347,7 @@ export function view(canvas: HTMLCanvasElement) {
       land.mirror.dispose();
       land.pool.dispose();
       env.dispose();
+      fumes.dispose();
       renderer.dispose();
     },
   };

@@ -6,7 +6,8 @@ export function surface(scene: T.Scene) {
     quality = { value: 1 },
     light = { value: 1 };
   const glint = { value: new T.Vector3(0.63, 0.31, -0.72).normalize() };
-  const car = { value: new T.Vector4() };
+  const fleet = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
+  const fittings = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const target = () =>
     new T.WebGLRenderTarget(640, 360, {
       type: T.HalfFloatType,
@@ -21,7 +22,8 @@ export function surface(scene: T.Scene) {
     clock,
     quality,
     glint,
-    car,
+    fleet,
+    fittings,
     seaVP,
     wetVP,
     reflection: { value: mirror.texture },
@@ -144,7 +146,7 @@ export function surface(scene: T.Scene) {
       );
     shader.fragmentShader =
       `varying vec4 lane;varying vec3 wp;
- uniform sampler2D puddle;uniform mat4 wetVP;uniform vec4 car;uniform float quality;
+ uniform sampler2D puddle;uniform mat4 wetVP;uniform vec4 fleet[7],fittings[7];
  float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  float grain(vec2 uv){vec2 f=fract(uv);f=f*f*(3.-2.*f);vec2 a=floor(uv);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
  ` +
@@ -153,20 +155,36 @@ export function surface(scene: T.Scene) {
           '#include <color_fragment>',
           `
  float s=lane.x,x=lane.y,edge=lane.z;
- float distanceEye=length(cameraPosition-wp);
- float noiseFine=(grain(lane.yx*49.)-.5)*(1.-smoothstep(6.,24.,distanceEye));
+
+ float footprint=max(length(dFdx(lane.yx)),length(dFdy(lane.yx)));
+ float fine=1.-smoothstep(.008,.049,footprint);
+ float noiseFine=(grain(lane.yx*62.)-.5)*fine;
  float stain=grain(lane.yx*vec2(.78,.16));
  float wet=clamp(lane.w*(.54+.83*stain+.14*noiseFine),0.,1.);
- vec3 stone=mix(vec3(.096,.111,.137),vec3(.258,.235,.198),smoothstep(779.,805.,s));
- stone*=.79+noiseFine*.41+stain*.36+grain(lane.yx*4.)*.07;
- if(s>798.||lane.w>.2)stone*=.76+.24*smoothstep(.0,.043,min(abs(mod(x,3.6)-.9),abs(mod(s,5.)-2.5)));
- float aa=min(.09,fwidth(edge)*.78+.007);
- float line=1.-smoothstep(.076-aa,.076+aa,abs(edge-.62));
- float dash=(1.-smoothstep(.065-aa,.065+aa,abs(x)))*(1.-smoothstep(2.9,3.1,mod(s,8.)));
-
- vec3 ink=mix(vec3(.98,.67,.28),vec3(.85,.86,.76),step(1.,edge));
- stone=mix(stone,ink,max(line,dash)*(.82+.12*noiseFine));
- if(edge<.24)stone=mix(vec3(.75,.65,.47),vec3(.26,.135,.07),step(1.,mod(s,2.)));
+ float grit=grain(lane.yx*8.1)-.5;
+ float tar=grain(lane.yx*vec2(3.4,.074));
+ float aged=grain(lane.yx*vec2(.36,.079));
+ vec3 stone=mix(vec3(.084,.083,.083),vec3(.171,.155,.132),smoothstep(779.,805.,s));
+ stone*=.56+noiseFine*.68+stain*.39+grit*.23+tar*.19+aged*.24;
+ float repair=max(abs(x-2.6*sin(floor(s/24.)*7.))-.98,abs(mod(s,24.)-14.)-2.8)+grit*.071;
+ stone*=.72+.28*smoothstep(-.021,.027+footprint,repair);
+ float crack=abs(mod(x+stain*.11+grit*.023,3.79)-1.94);
+ stone*=.66+.34*smoothstep(.003,.029+footprint,crack);
+ float tracks=abs(mod(x,3.8)-1.9);
+ stone*=.84+.16*smoothstep(.05,.47,abs(tracks-.78));
+ float aa=max(.005,fwidth(edge)*.77);
+ float line=1.-smoothstep(.068-aa,.068+aa,abs(edge-.62));
+ float dash=(1.-smoothstep(.063-aa,.063+aa,abs(x)))*(1.-smoothstep(2.9,3.1,mod(s,8.)));
+ vec3 ink=mix(vec3(.87,.55,.18),vec3(.84,.81,.69),step(1.,edge));
+ float chips=smoothstep(.08,.52,stain+.49*grit+.36*noiseFine);
+ stone=mix(stone,ink,max(line,dash)*(.26+.51*chips+.21*noiseFine)*min(1.,.15/aa));
+ stone*=.47+.53*smoothstep(.18,1.31,edge);
+ float gutter=abs(edge-.378);
+ if(edge<.55)stone=mix(stone,vec3(.24,.21,.18)*(.62+.19*stain+.5*noiseFine),(1.-smoothstep(.25,.55,edge)));
+ if(gutter<.154&&abs(mod(s,16.)-7.)<.39){
+   float slot=(.5+.5*cos(s*94.))*fine;
+   stone=vec3(.084,.079,.071)*(.39+.61*slot);
+ }
  if(abs(s-210.)<.055||abs(s-490.)<.055||abs(s-797.)<.055||abs(s-982.)<.055)stone=vec3(.045);
  diffuseColor.rgb=stone*(1.-wet*.51);
  `,
@@ -185,16 +203,22 @@ export function surface(scene: T.Scene) {
  float grazing=1.-clamp(normalize(cameraPosition-wp).y,0.,1.);
  outgoingLight=mix(outgoingLight,ref,wet*wet*(.17+.6*grazing*grazing));
  }
- vec2 delta=wp.xz-car.xy;
- vec2 local=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
- float ao=1.-smoothstep(.52,1.49,length(local/vec2(1.38,2.82)));
- float tyres=1.-smoothstep(.11,.41,length(abs(local)-vec2(.8,1.31)));
- outgoingLight*=1.-.92*max(ao,tyres);
-
- float beam=exp(-pow(abs(abs(local.x)-.83)*.78,2.)-pow(abs(local.y+5.2)*.29,2.));
- outgoingLight+=vec3(.23,.174,.102)*beam;
-
- outgoingLight+=vec3(.26,.012,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
+ for(int i=0;i<7;i++){
+  vec4 car=fleet[i], dims=fittings[i];
+  vec2 delta=wp.xz-car.xy;
+  if(dot(delta,delta)>96.||dims.y<=0.)continue;
+  vec2 local=vec2(dot(delta,car.zw),dot(delta,vec2(-car.w,car.z)));
+  float ao=1.-smoothstep(.72,1.56,length(local/(dims.xy*vec2(1.29,1.51))));
+  float tyres=1.-smoothstep(.08,.42,length(abs(local)-dims.xy));
+  outgoingLight*=1.-.94*max(ao,tyres);
+  vec2 plume=vec2(abs(local.x)-dims.z,local.y-dims.y-.92);
+  outgoingLight+=vec3(.37,.113,.037)*dims.w*exp(-dot(plume*vec2(2.9,1.6),plume*vec2(2.9,1.6)));
+  if(i==0){
+    float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
+    outgoingLight+=vec3(.034,.028,.022)*beam;
+  }
+  outgoingLight+=vec3(.26,.012,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
+ }
  #include <opaque_fragment>`,
         );
   };
@@ -233,5 +257,5 @@ export function surface(scene: T.Scene) {
     renderer.setRenderTarget(null);
     bay.visible = road.visible = true;
   }
-  return { road, bay, reflect, mirror, pool, clock, car, light, quality, sky };
+  return { road, bay, reflect, mirror, pool, clock, fleet, fittings, light, quality, sky };
 }
