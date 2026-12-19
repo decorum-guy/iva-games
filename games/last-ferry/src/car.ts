@@ -30,7 +30,7 @@ function batch(root: T.Group) {
 }
 
 const V = T.Vector3;
-// A short-wheelbase two-door fastback. Section stations are measured from the
+// Section stations are measured from the
 // axle midpoint, positive aft. Build the wheel openings into the sill itself.
 export function coupe(scene: T.Scene, model: number, color: number) {
   const spec = specs[model],
@@ -97,8 +97,19 @@ export function coupe(scene: T.Scene, model: number, color: number) {
   for (let i = 0; i <= 116; i++) {
     const z = -2.1 + (4.2 * i) / 116,
       d = Math.abs(Math.abs(z) - 1.31);
-    const w = 0.926 + 0.058 * Math.exp(-d * d * 6) - 0.09 * (z / 2.1) ** 8;
-    const top = 0.87 + 0.068 * Math.sin((z + 0.25) * 0.93) - 0.117 * (z / 2.1) ** 8;
+    const tail = Math.max(0, z / 2.1),
+      nose = Math.max(0, -z / 2.1);
+    const arch = Math.exp(-d * d * 6);
+    const w = muscle
+      ? 0.94 + 0.051 * arch - 0.024 * (nose ** 8 + tail ** 8)
+      : gt
+        ? 0.904 + 0.09 * arch + 0.073 * tail ** 2 - 0.094 * nose ** 6
+        : 0.926 + 0.058 * arch - 0.09 * (nose ** 8 + tail ** 8);
+    const top = muscle
+      ? 0.908 + 0.086 * tail - 0.095 * nose ** 8
+      : gt
+        ? 0.828 + 0.069 * tail + 0.106 * arch - 0.154 * nose ** 5
+        : 0.87 + 0.068 * Math.sin((z + 0.25) * 0.93) - 0.117 * (z / 2.1) ** 8;
     const sill = d < 0.407 ? 0.34 + Math.sqrt(0.408 ** 2 - d * d) : z > 1.69 ? 0.345 : 0.175;
     const edge = [
       [w - 0.04, sill, z],
@@ -106,11 +117,11 @@ export function coupe(scene: T.Scene, model: number, color: number) {
       [w, Math.max(sill + 0.032, top - 0.14), z],
       [w - 0.012, top - 0.044, z],
       [w - 0.055, top, z],
-      [w * 0.79, top + 0.026, z],
+      [w * (muscle ? 0.93 : gt ? 0.73 : 0.79), top + (gt ? -0.035 * arch : 0.026), z],
     ];
     rows.push([
       ...edge,
-      [0, top + 0.04, z],
+      [0, top + (gt ? 0.025 - 0.066 * arch : 0.04), z],
       ...edge
         .slice()
         .reverse()
@@ -122,14 +133,47 @@ export function coupe(scene: T.Scene, model: number, color: number) {
   box(body, paint, 0, 0.48, -1.99, 1.77, 0.43, 0.25, 0.08);
   box(body, seal, 0, 0.44, -2.102, 1.3, 0.2, 0.035);
   box(body, seal, 0, 0.195, -1.99, 1.84, 0.08, 0.27);
-  box(body, paint, 0, 0.565, 1.94, 1.837, 0.486, 0.33, 0.088);
+  box(
+    body,
+    paint,
+    0,
+    muscle ? 0.649 : 0.565,
+    1.94,
+    muscle ? 1.9 : gt ? 1.95 : 1.837,
+    muscle ? 0.718 : gt ? 0.65 : 0.486,
+    0.33,
+    muscle ? 0.044 : 0.088,
+  );
   box(body, seal, 0, 0.402, 1.96, 1.78, 0.117, 0.335, 0.069);
-  box(body, seal, 0, 0.673, 2.068, 1.77, 0.252, 0.123, 0.055);
-  box(body, paint, 0, 0.913, 1.982, 1.83, 0.067, 0.18, 0.032).rotation.x = -0.14;
+  box(
+    body,
+    seal,
+    0,
+    muscle ? 0.76 : 0.673,
+    2.068,
+    gt ? 1.921 : 1.77,
+    muscle ? 0.318 : gt ? 0.175 : 0.252,
+    0.123,
+    muscle ? 0.02 : 0.055,
+  );
+  if (!muscle && !gt) box(body, paint, 0, 0.913, 1.982, 1.83, 0.067, 0.18, 0.032).rotation.x = -0.14;
   box(body, chrome, 0, 0.47, 2.114, 0.49, 0.122, 0.022);
   box(body, seal, 0, 0.47, 2.128, 0.44, 0.085, 0.01);
   for (let i = -2; i <= 2; i++) box(body, chrome, i * 0.065, 0.47, 2.134, 0.038, 0.048, 0.005);
-  for (let i = -3; i <= 3; i++) box(body, seal, i * 0.14, 0.281, 2.094, 0.027, 0.101, 0.14);
+  if (muscle) {
+    box(body, chrome, 0, 0.536, 2.12, 1.91, 0.08, 0.097, 0.031);
+    box(body, seal, 0, 1.016, 2.015, 1.898, 0.049, 0.203).rotation.x = -0.14;
+    for (let i = 0; i < 4; i++)
+      box(body, seal, 0, 1.305 - i * 0.079, 0.93 + i * 0.096, 1.41 + i * 0.04, 0.029, 0.134).rotation.x =
+        0.18;
+  } else {
+    box(body, seal, 0, 0.302, 2.01, gt ? 1.94 : 1.48, 0.098, 0.29, 0.042);
+    for (let i = -3; i <= 3; i++) {
+      if (gt && Math.abs(i) < 2) continue;
+      box(body, seal, i * (gt ? 0.23 : 0.14), 0.263, 2.094, 0.027, gt ? 0.177 : 0.116, 0.219).rotation.x =
+        -0.25;
+    }
+  }
   for (let i = -2; i <= 2; i++) box(body, chrome, 0, 0.425 + i * 0.032, -2.125, 1.28, 0.008, 0.018);
   // Framed wraparound glass, polished roof rails and the rear hatch.
   const roof = gt
@@ -154,9 +198,9 @@ export function coupe(scene: T.Scene, model: number, color: number) {
           [-1.17, 0.816, 0.839],
           [-0.49, 1.31, 0.692],
           [-0.34, 1.36, 0.67],
-          [0.56, 1.377, 0.696],
-          [0.72, 1.349, 0.71],
-          [1.69, 0.942, 0.855],
+          [0.83, 1.404, 0.671],
+          [1.11, 1.356, 0.69],
+          [1.79, 0.932, 0.792],
         ];
   const roofRows = roof.map(([z, h, w]) => [
     [-w, h - 0.036, z],
@@ -192,8 +236,8 @@ export function coupe(scene: T.Scene, model: number, color: number) {
       body,
       paint,
       [
-        [x(0.715), 1.303, 0.78],
-        [x(0.854), 0.926, 1.36],
+        [x(roof[4][2]), roof[4][1] - 0.05, roof[4][0]],
+        [x(roof[5][2]), roof[5][1] - 0.03, roof[5][0]],
       ],
       0.085,
     );
@@ -238,18 +282,43 @@ export function coupe(scene: T.Scene, model: number, color: number) {
       );
     }
     if (gt) {
-      box(body, stop, x(0.54), 0.69, 2.142, 0.69, 0.065, 0.032);
-      box(body, led, x(0.54), 0.704, 2.16, 0.674, 0.014, 0.012);
+      strip(
+        body,
+        stop,
+        [
+          [0, 0.647, 2.141],
+          [x(0.52), 0.675, 2.143],
+          [x(0.85), 0.71, 2.14],
+          [x(0.96), 0.773, 2.087],
+          [x(0.971), 0.803, 1.93],
+        ],
+        0.033,
+      );
+      strip(
+        body,
+        paint,
+        [
+          [x(0.64), 1.241, 0.54],
+          [x(0.72), 1.153, 1.14],
+          [x(0.809), 1.021, 1.64],
+          [x(0.941), 0.865, 2.023],
+        ],
+        0.076,
+      );
+      box(body, seal, x(0.694), 0.507, 2.115, 0.473, 0.177, 0.061, 0.056);
+      for (let i = 0; i < 3; i++) box(body, chrome, x(0.694), 0.453 + i * 0.051, 2.148, 0.391, 0.008, 0.009);
+      box(body, seal, x(0.598), 1.071, 1.86, 0.051, 0.34, 0.117);
+      box(body, led, x(0.72), 0.704, 2.18, 0.328, 0.014, 0.012);
       for (let i = 0; i < 4; i++)
         box(body, seal, x(0.68), 1.211 - i * 0.063, 0.823 + i * 0.15, 0.14, 0.04, 0.185).rotation.x = 0.45;
       box(body, seal, x(0.6), 1.007, 1.86, 0.038, 0.265, 0.118);
-      box(body, paint, x(0.45), 1.144, 1.89, 0.911, 0.046, 0.235).rotation.x = -0.1;
-      box(body, seal, x(0.91), 1.155, 1.89, 0.021, 0.105, 0.276);
+      box(body, paint, x(0.506), 1.231, 1.89, 1.018, 0.046, 0.235).rotation.x = -0.1;
+      box(body, seal, x(1.017), 1.245, 1.89, 0.03, 0.182, 0.276);
       box(body, seal, x(0.872), 0.475, 0.45, 0.16, 0.294, 0.47, 0.04);
     } else if (muscle) {
       for (let i = 0; i < 3; i++) {
-        box(body, stop, x(0.505 + i * 0.135), 0.67, 2.145, 0.094, 0.185, 0.036, 0.021);
-        box(body, led, x(0.505 + i * 0.135), 0.678, 2.165, 0.023, 0.137, 0.01);
+        box(body, stop, x(0.505 + i * 0.135), 0.76, 2.145, 0.094, 0.185, 0.036, 0.021);
+        box(body, led, x(0.505 + i * 0.135), 0.768, 2.165, 0.023, 0.137, 0.01);
       }
       box(body, seal, x(0.22), 0.93, -1.34, 0.31, 0.076, 0.64, 0.036);
       box(body, seal, x(0.23), 1.428, 0.24, 0.245, 0.024, 0.92);
@@ -267,11 +336,18 @@ export function coupe(scene: T.Scene, model: number, color: number) {
         }
         mesh(body, new T.TorusGeometry(0.079, 0.009, 8, 40), led, x0, 0.677, 2.176);
       }
-    mesh(body, new T.CylinderGeometry(0.077, 0.077, 0.255, 24), chrome, x(0.61), 0.349, 2.042).rotation.x =
-      Math.PI / 2;
-    mesh(body, new T.CircleGeometry(0.061, 24), seal, x(0.61), 0.349, 2.171);
+    if (muscle) {
+      box(body, chrome, x(0.68), 0.327, 2.122, 0.386, 0.137, 0.116, 0.045);
+      box(body, seal, x(0.68), 0.327, 2.175, 0.34, 0.105, 0.033, 0.023);
+      box(body, chrome, x(0.68), 0.327, 2.195, 0.016, 0.099, 0.008);
+    } else {
+      const pipe = x(gt ? 0.108 : 0.61);
+      mesh(body, new T.CylinderGeometry(0.077, 0.077, 0.255, 24), chrome, pipe, 0.349, 2.069).rotation.x =
+        Math.PI / 2;
+      mesh(body, new T.CircleGeometry(0.061, 24), seal, pipe, 0.349, 2.198);
+    }
   }
-  box(body, stop, 0, 0.675, 2.145, 0.641, 0.022, 0.018);
+  if (!muscle && !gt) box(body, stop, 0, 0.675, 2.145, 0.641, 0.022, 0.018);
   box(body, stop, 0, roof[4][1] - 0.008, roof[4][0] + 0.07, 0.61, 0.021, 0.018);
   if (!gt && !muscle)
     for (let i = 0; i < 6; i++)
@@ -279,9 +355,9 @@ export function coupe(scene: T.Scene, model: number, color: number) {
         body,
         seal,
         [
-          [-0.71, 1.3 - i * 0.054, 0.82 + i * 0.13],
-          [0, 1.372 - i * 0.056, 0.82 + i * 0.13],
-          [0.71, 1.3 - i * 0.054, 0.82 + i * 0.13],
+          [-0.71, 1.29 - i * 0.054, 1.16 + i * 0.09],
+          [0, 1.36 - i * 0.056, 1.16 + i * 0.09],
+          [0.71, 1.29 - i * 0.054, 1.16 + i * 0.09],
         ],
         0.0035,
       );
@@ -315,6 +391,18 @@ export function coupe(scene: T.Scene, model: number, color: number) {
       ).rotation.y = Math.PI / 2;
     }
     mesh(rim, new T.CylinderGeometry(0.194, 0.194, 0.02, 32), seal, side * 0.13).rotation.z = Math.PI / 2;
+    box(carrier, paint, side * 0.139, 0.008, 0.162, 0.029, 0.166, 0.062, 0.023);
+    for (let i = 0; i < 5; i++) {
+      const phi = (2 * Math.PI * i) / 5;
+      mesh(
+        rim,
+        new T.CylinderGeometry(0.011, 0.011, 0.012, 6),
+        seal,
+        side * 0.181,
+        0.046 * Math.cos(phi),
+        0.046 * Math.sin(phi),
+      ).rotation.z = Math.PI / 2;
+    }
     const spokes = [8, 5, 12][model];
     for (let i = 0; i < spokes; i++) {
       const a = (i * Math.PI * 2) / spokes;
@@ -341,7 +429,19 @@ export function coupe(scene: T.Scene, model: number, color: number) {
   const low = new T.Group();
   const shell = box(low, paint, 0, 0.538, 0, spec.width, 0.61, spec.length, 0.15);
   shell.castShadow = false;
-  box(low, seal, 0, 1, 0.12, spec.width * 0.83, 0.56, spec.length * 0.57, 0.18);
+  box(
+    low,
+    seal,
+    0,
+    gt ? 0.914 : 1,
+    0.12,
+    spec.width * (muscle ? 0.87 : 0.77),
+    gt ? 0.49 : 0.66,
+    spec.length * (muscle ? 0.45 : 0.57),
+    0.18,
+  );
+  if (gt) box(low, paint, 0, 1.15, 2.06, 2.04, 0.082, 0.19);
+  if (muscle) box(low, paint, 0, 0.927, 1.9, 2, 0.26, 0.89);
   box(low, stop, 0, 0.692, spec.length * 0.5, 1.55, 0.09, 0.08);
   group.add(low);
   return {

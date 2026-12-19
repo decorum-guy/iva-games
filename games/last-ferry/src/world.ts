@@ -1,11 +1,103 @@
 import * as T from 'three';
 import { angle, at, city, HALF, offset, tunnel, type Sample } from './roads';
 
+// Bake small repeatable textures once. Alpha-tested sprays keep a broken
+// silhouette in the sun shadow without one mesh per leaf.
+function landscapeMaterials() {
+  let seed = 4581;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  function paint(size: number, draw: (c: CanvasRenderingContext2D) => void) {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = size;
+    draw(tile.getContext('2d')!);
+    const tex = new T.CanvasTexture(tile);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+  const spray = paint(256, (c) => {
+    for (let i = 0; i < 80; i++) {
+      const a = 2.4 * i,
+        rad = Math.sqrt(rand()) * 98;
+      const x = 128 + rad * Math.cos(a),
+        y = 124 + rad * Math.sin(a);
+      c.strokeStyle = '#766754';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(128, 147);
+      c.quadraticCurveTo(x, 147, x, y);
+      c.stroke();
+      for (let j = 0; j < 44; j++) {
+        const l = 35 + (256 - y) * 0.11 + rand() * 30;
+        c.fillStyle = 'hsl(69,23%,' + l + '%)';
+        c.beginPath();
+        c.ellipse(
+          x + rand() * 36 - 18,
+          y + rand() * 33 - 16,
+          2 + rand() * 5,
+          1.7 + rand() * 2,
+          rand() * Math.PI,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+    }
+  });
+  const layers = paint(512, (c) => {
+    const img = c.createImageData(512, 512);
+    const field = Float32Array.from({ length: 256 * 256 }, () => rand() - 0.5);
+    function noise(x: number, y: number, f: number) {
+      const u = x * f,
+        v = y * f,
+        i = Math.floor(u),
+        j = Math.floor(v);
+      const row = (k: number) =>
+        field[(k & (f - 1)) * 256 + (i & (f - 1))] * (1 - u + i) +
+        field[(k & (f - 1)) * 256 + ((i + 1) & (f - 1))] * (u - i);
+      return row(j) * (1 - v + j) + row(j + 1) * (v - j);
+    }
+    for (let i = 0; i < 512 * 512; i++) {
+      const x = (i % 512) / 512,
+        y = Math.floor(i / 512) / 512;
+      const grain =
+        noise(x, y, 8) * 0.56 + noise(x, y, 32) * 0.25 + noise(x, y, 64) * 0.14 + noise(x, y, 256) * 0.12;
+      const split = (y + grain * 0.063) * 24;
+      const seam = split - Math.floor(split);
+      const v =
+        187 + grain * 141 + noise(x, y, 128) * 55 + rand() * 26 - (seam < 0.095 ? 51 : seam < 0.19 ? -31 : 0);
+      img.data.set([v + 6, v, v - 10, 255], 4 * i);
+    }
+    c.putImageData(img, 0, 0);
+  });
+  const stone = new T.MeshStandardMaterial({
+    map: layers,
+    bumpMap: layers,
+    bumpScale: 0.15,
+    roughness: 0.94,
+  });
+  const leaves = new T.MeshLambertMaterial({ map: spray, alphaTest: 0.38, side: T.DoubleSide });
+  stone.addEventListener('dispose', () => layers.dispose());
+  leaves.addEventListener('dispose', () => spray.dispose());
+  return { stone, leaves };
+}
 export function world(scene: T.Scene) {
   let seed = 1979;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(),
-    leaf = new T.DodecahedronGeometry(1, 0);
+    rock = new T.IcosahedronGeometry(1, 1),
+    leaf = new T.PlaneGeometry(1, 1);
+  const { leaves, stone } = landscapeMaterials();
+  const pos = rock.getAttribute('position');
+  for (let j = 0; j < pos.count; j++) {
+    const x = pos.getX(j),
+      y = pos.getY(j),
+      z = pos.getZ(j);
+    const r = 1 + 0.14 * Math.sin(x * 13 + y * 7 + z * 6);
+    pos.setXYZ(j, x * r, y * r, z * r);
+  }
+  rock.computeVertexNormals();
   const batches = new Map<string, { g: T.BufferGeometry; glow: boolean; items: [T.Matrix4, number][] }>();
   const dummy = new T.Object3D();
   function put(g: T.BufferGeometry, c: number, p: T.Vector3, w: number, h: number, d: number, glow = false) {
@@ -39,19 +131,23 @@ export function world(scene: T.Scene) {
     block(p, x, h / 2 - 1, 0.4, h + 2, 0.43, 0x49342c, 0.11 * Math.sign(x));
     for (const branch of [-1, 1])
       block(p, x + branch * 1.2, h * 0.79, 0.21, h * 0.72, 0.21, 0x482f23, -branch * 0.56);
-    for (let i = 0; i < 22; i++) {
-      const a = i * 2.4;
+    for (let i = 0; i < 20; i++) {
+      const a = i * 2.4,
+        r = 3.74 * Math.sqrt(i / 20),
+        tilt = rand() - 0.5;
+      const anchor = offset(p, Math.sin(a) * r, x + Math.cos(a) * r - Math.sign(x) * 1.16) as Sample;
+      anchor.a += a;
       block(
-        p,
-        x + Math.cos(a) * 3.4 - Math.sign(x) * 2.8,
-        h + rand() * 3.5,
-        1.55 + rand(),
-        0.69 + rand(),
-        1.46 + rand(),
-        [0x15332e, 0x26462d, 0x727e3b, 0x334b20][i % 4],
-        rand() * 0.4,
+        anchor,
+        0,
+        h + 3.4 - r * 0.71 + rand() * 1.35,
+        4.1 + rand() * 2,
+        3.4 + rand() * 1.4,
+        1,
+        [0x335424, 0x557630, 0x899834, 0x2f5636][i % 4],
+        tilt,
         false,
-        rand() * 0.3,
+        (rand() - 0.5) * 1.9,
         leaf,
       );
     }
@@ -195,17 +291,43 @@ export function world(scene: T.Scene) {
               14,
               h + 7,
               10,
-              [0x6c5751, 0x896b5e, 0x564d51][i % 3],
+              [0x866e66, 0xaa8874, 0x745e59][i % 3],
               k * 0.14,
               false,
               rand() * 0.36,
-              leaf,
+              rock,
             );
+          }
+          if (wild) {
+            block(
+              p,
+              k * (13 + rand() * 3),
+              -0.36,
+              2 + rand() * 3,
+              1 + rand() * 2,
+              3 + rand(),
+              0x957558,
+              k * 0.22,
+              false,
+              rand() * 0.3,
+              rock,
+            );
+            for (let n = 0; n < 3; n++) {
+              const shrub = offset(p, n * 1.25, k * (10.5 + rand() * 2)) as Sample;
+              shrub.a += n * 1.1;
+              block(shrub, 0, 0.47, 2.7, 1.2 + rand(), 1, 0x7c8b29, 0.18, false, 0.14, leaf);
+            }
           }
           if (i % 4 === 1) tree(p, 11.55 * k);
           if (i % 3 === 1 && wild) tree(p, 16.3 * k);
           if (urban) {
             block(p, 9 * k, 0.085, 1.12, 0.16, 4.14, 0xc4b09a, 0, false, grade);
+            if (i % 7 === 3) {
+              for (const d of [-0.55, 0.55])
+                block(offset(p, d) as Sample, k * 10.7, 0.33, 0.55, 0.64, 0.11, steel);
+              for (let j = 0; j < 4; j++) block(p, k * (10.38 + j * 0.16), 0.63, 0.136, 0.08, 1.81, 0x955834);
+              block(p, k * 10.98, 0.97, 0.11, 0.43, 1.87, 0x754733, -k * 0.16);
+            }
             if (i % 7 === 0) {
               block(p, k * 14, 1.52, 2.3, 3.19, 3.84, 0x28354a);
               block(p, k * 14, 2.28, 2.34, 0.84, 3.9, 0xffb45d, 0, true);
@@ -215,6 +337,16 @@ export function world(scene: T.Scene) {
           block(p, 16 * k, -0.75, 16, 1.41, 4.7, wild ? 0x70643f : 0x957e6b, 0, false, grade);
           if (urban && i % 6 === 0 && clear(33)) {
             const h = 11 + Math.floor(rand() * 9) * 3;
+            for (const sign of [-1, 1]) {
+              const side = offset(p, sign * 10.56) as Sample;
+              for (let j = 4; j < h - 1; j += 3) {
+                block(side, 30 * k, j, 14, 1.81, 0.13, 0x253847);
+                for (let bay = -2; bay <= 2; bay++) {
+                  if (rand() > 0.6) block(side, (30 + bay * 2.7) * k, j, 2.28, 1.58, 0.16, 0xffc985, 0, true);
+                  block(side, (31.3 + bay * 2.7) * k, j, 0.24, 2, 0.22, 0x86786a);
+                }
+              }
+            }
             block(p, 30 * k, h / 2 - 3, 16, h + 6, 21, [0xc38a6c, 0xb6ac98, 0x805a57, 0x526071][i % 4], 0);
             block(p, 30 * k, h + 0.32, 17, 0.7, 22, 0x473e41);
             block(p, 28 * k, h + 1.34, 8, 2.5, 8, 0x4f545c);
@@ -226,6 +358,16 @@ export function world(scene: T.Scene) {
               if (l % 2) block(bay, 21.28 * k, 1.1, 0.23, 1.71, 2.51, 0xffc27e, 0, true);
             }
             for (let j = 4; j < h - 1; j += 3) {
+              if ((i / 6) % 3 !== 1) {
+                for (const z of [-6, 3]) {
+                  const terrace = offset(p, z) as Sample;
+                  block(terrace, 21.17 * k, j - 1, 1.85, 0.25, 5.61, 0xd2b695);
+                  block(terrace, 20.32 * k, j - 0.49, 0.12, 0.8, 5.5, 0x344d57);
+                  block(terrace, 20.32 * k, j - 0.05, 0.14, 0.09, 5.6, 0xe1c387);
+                  for (const d of [-2.63, 0, 2.63])
+                    block(offset(terrace, d) as Sample, 20.25 * k, j - 0.5, 0.08, 0.93, 0.09, steel);
+                }
+              }
               block(p, 21.75 * k, j - 1, 0.68, 0.18, 20, 0x574539);
               block(p, 21.94 * k, j, 0.2, 1.79, 19, 0x283e4f);
               for (let l = -2; l <= 2; l++)
@@ -251,7 +393,11 @@ export function world(scene: T.Scene) {
     lit = new T.MeshBasicMaterial();
   const cells: T.InstancedMesh[] = [];
   for (const { g, items, glow } of batches.values()) {
-    const mesh = new T.InstancedMesh(g, glow ? lit : solid, items.length);
+    const mesh = new T.InstancedMesh(
+      g,
+      glow ? lit : g === leaf ? leaves : g === rock ? stone : solid,
+      items.length,
+    );
     items.forEach(([m, c], i) => {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, new T.Color(c));

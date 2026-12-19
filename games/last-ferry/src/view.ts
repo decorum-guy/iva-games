@@ -260,7 +260,7 @@ export function view(canvas: HTMLCanvasElement) {
         place(m, item, 1.7 + Math.sin(r.time * 3) * 0.16);
       });
       for (const { k, glow } of flashes) {
-        const rear = offset(q, -[2.14, 2.43, 2.39][q.model], k * 0.61);
+        const rear = offset(q, -[2.14, 2.43, 2.39][q.model], k * [0.58, 0.71, 0.11][q.model]);
         glow.visible = !!q.boost;
         glow.position.set(rear.x, rear.y + 0.35, -rear.z);
         glow.scale.setScalar(1 + 0.28 * Math.sin(r.time * 83));
