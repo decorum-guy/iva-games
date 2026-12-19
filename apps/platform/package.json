@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@iva-games/revel": "1.0.0",
+    "@iva-games/helion": "1.0.0",
     "@iva-games/atelier": "1.0.0",
     "@iva-games/tidebreak": "1.0.0",
     "@iva-games/gold-vein": "1.0.0",

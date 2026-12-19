@@ -1,3 +1,4 @@
+import { isStrategy } from "./Strategy";
 import {isAtelier} from "./atelierIds";
 import {isParty} from '@iva-games/party';
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -164,7 +165,7 @@ const staffPicks = ["district", "tidebreak", "walking-crowns", "monster-view", "
 function shelf(game: Game) {
   if (game.gameId === "harbor") return "planned";
   if (game.maxPlayers === 1) return "story";
-  if (["gold-vein", "tyaga", "knock-first", "forpost", "catapult-cats", "bubble-loot"].includes(game.gameId)) return "team";
+  if (isStrategy(game.gameId) || ["gold-vein", "tyaga", "knock-first", "forpost", "catapult-cats", "bubble-loot"].includes(game.gameId)) return "team";
   return "table";
 }
 
@@ -184,7 +185,7 @@ function FairwayTutorial() {
 function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameActions & { game: Game; featured?: boolean }) {
   const { t, lang } = useLanguage();
   const available = game.status === "available";
-  const launch = ((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
+  const launch = ((isStrategy(game.gameId) || isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") && available) || game.gameId === "valet" || game.gameId === "hands-off" ? "/games/" + game.gameId
     : game.gameId === "gold-vein" && available ? "/games/gold-vein"
     : game.gameId === "tidebreak" ? "/tidebreak"
     : game.gameId === "last-ferry" ? "/zarevo"
@@ -203,7 +204,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
         <span className="library-players">
           {game.maxPlayers === 1 ? t("Для одного игрока", "Single player") : <>
             <Icon name="friends" size={16} /><span className="library-sr-only">{t("Игроков: ", "Players: ")}</span>
-            {(game.gameId==="tidebreak" || game.gameId==="gold-vein") && available ? "1–6" : game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
+            {(isStrategy(game.gameId) || game.gameId==="tidebreak" || game.gameId==="gold-vein") && available ? "1–6" : game.minPlayers === game.maxPlayers ? game.minPlayers : `${game.minPlayers}–${game.maxPlayers}`}
           </>}
         </span>
         {game.supportsBots && <span className="library-players"><Icon name="robot" size={16} />{t("Боты", "Bots")}</span>}
@@ -221,7 +222,7 @@ function LibraryGame({ game, user, busy, onPlay, onAbout, featured }: GameAction
                 ? t("Подтвердить почту", "Confirm email") : t("Собрать стол", "Gather a table") : t("Об игре", "About game")}
             </button>}
       </GameCardAction>
-      {((isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") || game.gameId==="valet" || game.gameId==="gold-vein" || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
+      {((isStrategy(game.gameId) || isParty(game.gameId) || game.gameId === "walking-crowns" || game.gameId === "monster-view" || isAtelier(game.gameId) || game.gameId === "bubble-loot") || game.gameId==="valet" || game.gameId==="gold-vein" || game.gameId==="tidebreak") && available && <button className="library-guest-link" style={{background:'none',padding:0}} disabled={busy} onClick={()=>onPlay(game)}>{t("Собрать друзей","Invite friends")} <Icon name="arrow" size={15}/></button>}
       {game.gameId === "blind-fairway" && available && <FairwayTutorial />}
       {game.gameId === "district" && available && <a className="library-guest-link" href="/district-training">
         {t("Обучение", "Tutorial")} <Icon name="arrow" size={15} />

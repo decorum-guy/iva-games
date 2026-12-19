@@ -1,3 +1,5 @@
+import revelCover from "@iva-games/revel/cover.webp";
+import helionCover from "@iva-games/helion/cover.webp";
 import zarevoCover from "@iva-games/last-ferry/cover.svg";
 import {isParty} from '@iva-games/party';
 import bellCover from "@iva-games/a-bell-for-two/art/catalogue.webp";
@@ -321,6 +323,9 @@ export function GameArt({ kind }: { kind: string }) {
       <img src={portraits[i]} alt="" style={{position:'absolute',inset:'4%',width:'92%',height:'92%',objectFit:'contain',filter:'drop-shadow(0 10px 9px #21143755)'}}/>
     </div>
   }
+  if (kind === "revel" || kind === "helion") return <div className="game-art" style={{padding:0}} aria-hidden="true">
+    <img src={kind === "revel" ? revelCover : helionCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />
+  </div>;
   if (kind === "bubble-loot") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={bubbleCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "gold-vein") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={veinCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;
   if (kind === "tidebreak") return <div className="game-art" style={{padding:0}} aria-hidden="true"><img src={tidebreakCover} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} /></div>;

@@ -1,3 +1,4 @@
+import { Strategy, isStrategy } from "./Strategy";
 import {isAtelier} from "./atelierIds";
 import {isParty} from '@iva-games/party';
 import { createPartyRoom } from "./partyRoom";
@@ -62,7 +63,8 @@ function Entry() {
   }
   return <>
     {limit && <RoomTools lang={lang} limit dismiss={()=>setLimit(false)}/>}
-    {seed ? <App seed={seed}/> : key === "walking-crowns" ?
+    {seed ? <App seed={seed}/> : isStrategy(key) ?
+      <Strategy game={key} lang={lang}/> : key === "walking-crowns" ?
       <Crowns lang={lang} invite={hostRoom} rooms={language=><RoomTools lang={language} game={key} inline/>}/> :
       isAtelier(key) ? <Atelier id={key} lang={lang} host={hostRoom}/> :
       key === "bubble-loot" ?

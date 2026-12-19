@@ -825,6 +825,32 @@
       }
     },
     {
+      "gameId": "revel",
+      "collectionId": "other",
+      "title": { "ru": "Revel", "en": "Revel" },
+      "description": {
+        "ru": "Соберите карнавальное шествие, переманите чужих зрителей и заработайте на концертах и правах на музыку. До финального шоу 30 минут.",
+        "en": "Lead a carnival parade, steal the crowd and earn royalties on rival shows. You have 30 minutes until the finale."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "platform": { "rulesVersion": "revel@1", "contentVersion": "revel-content@1", "supportsBots": true }
+    },
+    {
+      "gameId": "helion",
+      "collectionId": "other",
+      "title": { "ru": "Helion", "en": "Helion" },
+      "description": {
+        "ru": "Поверните зеркала к звезде. Торгуйте энергией и правом на свет, перекрывайте лучи соперникам и запасайтесь к затмению. Партия длится 30 минут.",
+        "en": "Aim mirrors at the star. Trade energy and sunlight rights, cast shadows on your rivals and stock up before an eclipse. A match lasts 30 minutes."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 6,
+      "roomStatus": "runtime",
+      "platform": { "rulesVersion": "helion@1", "contentVersion": "helion-content@1", "supportsBots": true }
+    },
+    {
       "gameId": "gold-vein",
       "collectionId": "other",
       "title": { "ru": "Золотая жила", "en": "Gold Vein" },
