@@ -535,6 +535,12 @@
     0 2px 10px #000;
   white-space: nowrap;
 }
+/* These hints first appear when driving starts. A delayed font swap
+   must not move every key in the row once the car is already moving. */
+.zr:not([data-touch='true']) .zr-pads > [data-pad] {
+  font-family: system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
 .zr-pads b {
   display: flex;
   align-items: center;
@@ -1262,6 +1268,26 @@
   }
   .zr:not([data-touch='true']) .zr-feedback {
     bottom: 67px;
+  }
+}
+@media (max-width: 400px) {
+  .zr:not([data-touch='true']) .zr-pads {
+    column-gap: 4px;
+  }
+  .zr:not([data-touch='true']) .zr-pads > [data-pad] {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .zr:not([data-touch='true']) .zr-pads b {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  .zr:not([data-touch='true']) .zr-feedback {
+    top: 18%;
+    bottom: auto;
+  }
+  .zr:not([data-touch='true']) .zr-tip {
+    top: 29%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
