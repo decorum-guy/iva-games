@@ -1,8 +1,11 @@
 import * as T from 'three';
 import { angle, at, clamp, city, dist, tunnel, offset, type Sample } from './roads';
-import { car, wheel, type Race } from './race';
+import { exhaustFrame } from './exhaust';
+import { specs, car, wheel, type Race } from './race';
 import { coupe } from './car';
 import { world } from './world';
+import { spray } from './spray';
+import { shutter } from './shutter';
 import { surface } from './surface';
 
 export function view(canvas: HTMLCanvasElement) {
@@ -12,12 +15,14 @@ export function view(canvas: HTMLCanvasElement) {
   const test = import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams();
   const art = !test.has('flat'),
     hard = test.has('rigid');
+  renderer.toneMapping = T.AgXToneMapping;
+  renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
-  scene.fog = new T.FogExp2(art ? 0xf5c8ac : 0xbad2df, 0.00253);
-  const sun = new T.DirectionalLight(art ? 0xffd191 : 0xffffff, art ? 3.52 : 1.75);
-  const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x95849a, art ? 1.19 : 1.72);
+  scene.fog = new T.FogExp2(art ? 0x91a7bc : 0xbad2df, 0.00189);
+  const sun = new T.DirectionalLight(art ? 0xffce9a : 0xffffff, art ? 9.32 : 1.75);
+  const fill = new T.HemisphereLight(art ? 0xb6d5ff : 0xffffff, 0x827360, art ? 1.04 : 1.72);
   scene.add(sun, sun.target, fill);
-  const bounce = new T.DirectionalLight(0xffdaca, 0.64);
+  const bounce = new T.DirectionalLight(0xffdaca, 0.24);
   bounce.position.set(-3, 5, 6);
   scene.add(bounce);
   renderer.shadowMap.enabled = art;
@@ -25,28 +30,70 @@ export function view(canvas: HTMLCanvasElement) {
   sun.castShadow = art;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
-  sun.shadow.normalBias = 0.024;
-  sun.shadow.bias = -0.00013;
+  sun.shadow.radius = 1.37;
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.00021;
+  // Two rows, with a short falloff to avoid popping when a fitting
+  // leaves the active set. The fixture centres follow the road grade.
+  const lamps = Array.from({ length: 4 }, () => {
+    const lamp = new T.PointLight(0xffe6c6, 0, 13, 2);
+    scene.add(lamp);
+    return lamp;
+  });
   const land = surface(scene),
-    terrain = world(scene);
+    terrain = world(scene, land.field, land.sun);
   land.light.value = +art;
-  const env = new T.WebGLCubeRenderTarget(128, {
+  const env = new T.WebGLCubeRenderTarget(art && !matchMedia('(pointer: coarse)').matches ? 192 : 128, {
+    type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
+  const lightOffset = land.sun.clone().multiplyScalar(108);
+  const lightBasis = new T.Matrix4().lookAt(lightOffset, new T.Vector3(), new T.Vector3(0, 1, 0));
+  const lightInverse = lightBasis.clone().invert();
   const probe = new T.CubeCamera(0.35, 1400, env);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 1.06;
   // Join successive rear contact patches in world space, including during a slide.
   const rubber = new T.MeshBasicMaterial({
-    color: 0x16202a,
+    color: 0x121417,
+    vertexColors: true,
     transparent: true,
-    opacity: 0.38,
     depthWrite: false,
     side: T.DoubleSide,
   });
+  // Scuff the shoulder of each band and cut grooves across it. Use
+  // world coordinates so the marks stay put as the camera moves.
+  rubber.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute float crossTyre; varying float across; varying vec2 ground;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n across=crossTyre;ground=position.xz;',
+      );
+    shader.fragmentShader =
+      'varying float across; varying vec2 ground;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      float pixel=max(.01,fwidth(across));
+      float rib=abs(fract(across*4.+.5)-.5);
+      float worn=smoothstep(.04,.17,rib);
+      float fleck=fract(52.982*fract(dot(floor(ground*38.),vec2(.06711,.00584))));
+      float rough=1.-smoothstep(.07,.20,length(fwidth(ground)));
+      float edge=min(across,1.-across);
+      diffuseColor.a*=smoothstep(.0,.13+pixel,edge+.07*(fleck-.5)*rough);
+      diffuseColor.a*=mix(.9,.64+.34*worn,1.-smoothstep(.03,.15,pixel))*(.88+.43*(fleck-.5)*rough);
+      `,
+      );
+  };
   const stripe = new T.BufferGeometry();
+  const across = new Float32Array(120 * 6);
+  for (let i = 0; i < 120; i++) across.set([0, 1, 0, 1, 0, 1], i * 6);
+  stripe.setAttribute('crossTyre', new T.BufferAttribute(across, 1));
   const marks = new T.BufferAttribute(new Float32Array(120 * 6 * 3), 3);
+  const density = new T.BufferAttribute(new Float32Array(120 * 6 * 4), 4);
+  const weight = [0, 0];
+  stripe.setAttribute('color', density);
   stripe.setAttribute('position', marks);
   stripe.setDrawRange(0, 0);
   const tracks = new T.Mesh(stripe, rubber);
@@ -57,43 +104,23 @@ export function view(canvas: HTMLCanvasElement) {
   let lastPos = { x: 0, z: 0 },
     previousS = -10,
     trackIndex = 0;
-  const drops = new Float32Array(3 * 160),
-    birth = new Float32Array(160).fill(-10);
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(drops, 3));
-
-  const circle = document.createElement('canvas');
-  circle.width = circle.height = 32;
-  const ctx = circle.getContext('2d')!;
-  const fade = ctx.createRadialGradient(16, 16, 1, 16, 16, 16);
-  fade.addColorStop(0, '#fff');
-  fade.addColorStop(1, '#fff0');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 32, 32);
-  const softness = new T.CanvasTexture(circle);
-  const spray = new T.Points(
-    geo,
-    new T.PointsMaterial({
-      color: 0xd0e9f3,
-      size: 0.117,
-      map: softness,
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-    }),
-  );
-  spray.frustumCulled = false;
-  scene.add(spray);
+  const wake = spray(scene);
+  const exposure = shutter(scene, camera, land.sun);
+  const fumes = exhaustFrame();
   const models = new Map<number, ReturnType<typeof coupe>>();
-  const paints = [0xff5016, 0x218be2, 0xffbd16, 0xc4d0ca, 0x7829b6, 0x04bc93, 0xc61434];
+  const paints = [0xda4216, 0x36526b, 0xe09025, 0xc4c7bc, 0x512c58, 0x137067, 0x991728];
   function model(i: number, m: number) {
     const key = i * 3 + m;
-    if (!models.has(key)) models.set(key, coupe(scene, m, i ? paints[i] : [0xff5016, 0x176bcc, 0xe6cf87][m]));
+    if (!models.has(key))
+      models.set(
+        key,
+        coupe(scene, m, i ? paints[i] : [0xa63819, 0x234d86, 0x9a9e97][m], env.texture, fumes, i),
+      );
     return models.get(key)!;
   }
   const marker = new T.Group();
   scene.add(marker);
-  const mint = new T.MeshBasicMaterial({ color: 0x59ffea }),
+  const amber = new T.MeshBasicMaterial({ color: 0xffc465, toneMapped: false }),
     ink = new T.MeshStandardMaterial({ color: 0x142236 });
   const gate = new T.Group();
   marker.add(gate);
@@ -105,8 +132,10 @@ export function view(canvas: HTMLCanvasElement) {
   }
   for (const sign of [-1, 1]) {
     box(gate, 0.2, 5, 0.26, ink, sign * 7.81, 2.5);
-    box(gate, 0.24, 4, 0.3, mint, sign * 7.81, 3);
-    box(gate, 2.25, 0.22, 0.26, mint, sign * 6.82, 5).rotation.z = sign * 0.23;
+    box(gate, 0.08, 3.86, 0.29, amber, sign * 7.77, 3.03);
+    for (let i = 0; i < 3; i++) box(gate, 0.205, 0.12, 0.27, amber, sign * 7.81, 0.32 + i * 0.27);
+    box(gate, 2.25, 0.27, 0.26, ink, sign * 6.82, 5).rotation.z = sign * 0.23;
+    box(gate, 2.15, 0.1, 0.29, amber, sign * 6.82, 4.97).rotation.z = sign * 0.23;
   }
   const finish = new T.Group();
   gate.add(finish);
@@ -118,7 +147,7 @@ export function view(canvas: HTMLCanvasElement) {
   const route = Array.from({ length: 26 }, () => {
     const g = new T.Group();
     marker.add(g);
-    for (const k of [-1, 1]) box(g, 0.23, 0.032, 1.51, mint, k * 0.53, 0).rotation.y = k * 0.83;
+    for (const k of [-1, 1]) box(g, 0.18, 0.016, 1.51, amber, k * 0.53, 0).rotation.y = k * 0.83;
     return g;
   });
   const nitro = new T.MeshBasicMaterial({ color: 0x64dcff });
@@ -134,32 +163,23 @@ export function view(canvas: HTMLCanvasElement) {
     o.position.set(p.x, p.y + h, -p.z);
     o.rotation.y = -p.a;
   }
-  const flashes = Array.from({ length: 2 }, (_, i) => {
-    const glow = new T.Sprite(
-      new T.SpriteMaterial({
-        map: softness,
-        color: 0x2dcdff,
-        transparent: true,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    marker.add(glow);
-    return { glow, k: i ? 1 : -1 };
-  });
   let heading = 0,
+    kick = 0,
     scale = 1,
     slow = 0,
     fast = 0,
     frames = 0,
-    probeAt = -100,
-    trail = 0,
     wasGarage = false;
-  const studio = car(0, 0, at(city.roads.AB, 46));
+  const pedals = canvas.parentElement?.querySelector<HTMLElement>('.zr-pads');
+  let frameW = 0,
+    frameH = 0,
+    clearance = 0;
+  // Keep the parked car on its own wheelbase and track width.
+  const garageCars = specs.map((_, model) => car(0, model, at(city.roads.AB, 46)));
   return {
-    draw(r: Race, dt: number, reduced: boolean, garage = false, orbit = 0) {
+    draw(r: Race, dt: number, reduced: boolean, garage = false, orbit = 0, blur = !reduced) {
       const q = r.grid[0],
-        p = garage ? studio : q;
+        p = garage ? garageCars[q.model] : q;
       const reset = garage !== wasGarage || !frames || q.s < previousS - 3 || q.ghost > 1.32;
       wasGarage = garage;
       const w = canvas.clientWidth,
@@ -196,15 +216,18 @@ export function view(canvas: HTMLCanvasElement) {
       const delta = clamp(angle(ahead.a + (sign < 0 ? Math.PI : 0) - a), -0.6, 0.6);
       const dir = a + Math.atan2(p.side, Math.max(6, p.v)) * 0.38 + delta * 0.28;
       heading = hard || reset ? a : heading + angle(dir - heading) * (1 - Math.exp(-dt * 9));
-      const kick = reduced ? 0 : clamp(q.boost * 2) * clamp((2.45 - q.boost) * 6);
-      const range = 7.8 + narrow * 0.94 + kick * 0.61;
-      const rise = 3.23 + narrow * 1.17;
+      // Cutting the valve is immediate. The chase camera settles over
+      // several frames even when resuming a partially used bottle.
+      if (reset || reduced || garage) kick = 0;
+      else kick += (clamp(q.boost * 3) - kick) * (1 - Math.exp(-dt * (q.boost ? 15 : 9)));
+      const range = 5.69 + narrow * 2.86 + kick * 0.29;
+      const rise = 2.24 + narrow * 1.9;
       const look = hard ? a : heading + delta * 0.31;
       const grade = (ahead.y - p.y) / 19;
       const y = p.y + rise - range * grade;
       camera.fov = garage
         ? 33 + narrow * 24
-        : 51 + narrow * 23 + (reduced ? 0 : Math.min(6, p.v * 0.12) + kick * 4);
+        : 48 + narrow * 26 + (reduced ? 0 : Math.min(5, p.v * 0.105) + kick * 2.5);
       if (garage) {
         const spin = orbit + (reduced ? 0 : 0.15 * Math.sin(land.clock.value * 0.42));
         const theta = 0.96 + spin;
@@ -219,23 +242,43 @@ export function view(canvas: HTMLCanvasElement) {
         camera.view!.offsetY = h * ((h < 500 ? 0.081 : 0) + narrow * clamp(300 / h - 0.188, 0.17, 0.32));
       } else {
         camera.clearViewOffset();
+        // Keep the entire rear fascia above the row of touch pedals. The
+        // framing only depends on the viewport, never on a prompt or gear.
+        if (reset || frameW !== w || frameH !== h) {
+          frameW = w;
+          frameH = h;
+          const mobile = w > h && canvas.parentElement?.dataset.touch === 'true';
+          const padTop = mobile && pedals ? pedals.getBoundingClientRect().top : h;
+          // Include the device safe area and taper off on tall screens.
+          clearance = padTop > 0 ? clamp((1 - padTop / h - 0.03) / 0.1575, 0, 1.22) : 0;
+        }
+        if (clearance > 0) {
+          camera.fov += 8 * clearance;
+          camera.setViewOffset(w, h, 0, h * 0.079 * clearance, w, h);
+        }
         camera.position.set(p.x - range * Math.sin(heading), y, -p.z + range * Math.cos(heading));
         camera.lookAt(
           p.x + 10 * Math.sin(look),
-          p.y - 1.16 - narrow * 2.4 + grade * 10,
+          p.y - 0.71 - narrow * 2.82 + grade * 10,
           -p.z - 10 * Math.cos(look),
         );
         camera.rotateZ(reduced ? 0 : -p.roll * 0.18);
       }
       camera.updateProjectionMatrix();
-      terrain(p.x, p.y, p.z, land.quality.value ? 490 : 350);
+      terrain.move(p.x, p.y, p.z, land.quality.value ? 490 : 350);
       for (const m of models.values()) m.group.visible = false;
-      const visible = (garage ? [studio] : r.grid).filter((v) => !v.finish || v === q);
+      const visible = (garage ? [p] : r.grid).filter((v) => !v.finish || v === q);
+      fumes.begin();
+      for (const fit of land.fittings.value) fit.set(0, 0, 0, 0);
       const cars = visible
         .filter((v) => dist(v, p) < 220)
         .map((v) => {
-          const m = model(v.id, v === studio ? q.model : v.model);
-          m.update(v, dist(v, p));
+          const m = model(v.id, v.model);
+          const hot = m.update(v, dist(v, p), r.time, reduced);
+          const spec = specs[v.model];
+          land.brakes.value[v.id] = +v.brake;
+          land.fleet.value[v.id].set(v.x, -v.z, Math.cos(v.a), Math.sin(v.a));
+          land.fittings.value[v.id].set(spec.width * 0.408, spec.base * 0.5, Math.abs(m.exhausts[0][0]), hot);
           return m;
         });
       const line = r.mode === 'free' ? r.nav : r.route.line;
@@ -259,20 +302,33 @@ export function view(canvas: HTMLCanvasElement) {
         m.visible = item.owner < 0 && dist(item, p) < 280;
         place(m, item, 1.7 + Math.sin(r.time * 3) * 0.16);
       });
-      for (const { k, glow } of flashes) {
-        const rear = offset(q, -[2.14, 2.43, 2.39][q.model], k * [0.58, 0.71, 0.11][q.model]);
-        glow.visible = !!q.boost;
-        glow.position.set(rear.x, rear.y + 0.35, -rear.z);
-        glow.scale.setScalar(1 + 0.28 * Math.sin(r.time * 83));
-      }
       sun.target.position.set(p.x + 14 * Math.sin(a), p.y, -p.z - 14 * Math.cos(a));
-      sun.position.copy(sun.target.position).add(new T.Vector3(70, 39, -51));
-      fill.intensity = (art ? 1.54 : 1.72) - 0.4 * tunnel(p.road);
-      land.clock.value += dt;
-      land.car.value.set(p.x, -p.z, Math.cos(a), Math.sin(a));
+      // Lock the moving shadow frustum to whole shadow texels.
+      sun.target.position
+        .applyMatrix4(lightInverse)
+        .multiplyScalar(2048 / 80)
+        .round()
+        .multiplyScalar(80 / 2048)
+        .applyMatrix4(lightBasis);
+      sun.position.copy(sun.target.position).add(lightOffset);
+      const inside = tunnel(p.road);
+      const anchor = Math.floor((p.road.u - 2) / 8) * 8 + 2;
+      lamps.forEach((lamp, i) => {
+        lamp.intensity = 0;
+        if (!inside) return;
+        const s = anchor + (i >> 1) * 8;
+        const v = at(forward, s, i % 2 ? 4 : -4);
+        const weight = T.MathUtils.smoothstep(8 - Math.abs(s - p.road.u), 0, 5);
+        lamp.position.set(v.x, v.y + 6.44, -v.z);
+        lamp.intensity = inside * weight * 83;
+      });
+      fill.intensity = (art ? 1.19 : 1.72) - 0.38 * inside;
+      renderer.toneMappingExposure = 1.24 + 0.16 * inside;
+      land.clock.value = garage ? land.clock.value + dt : r.time;
+
       if (reset) {
-        birth.fill(-10);
         stripe.setDrawRange(0, 0);
+        weight.fill(0);
         trackIndex = 0;
         previousS = -10;
       }
@@ -282,55 +338,59 @@ export function view(canvas: HTMLCanvasElement) {
           const w = wheel(q, j);
           const prior = (j - 2) * 2;
           const first = trackIndex * 6;
+          // A locked rear tyre leaves rubber on dry asphalt but wipes a
+          // dark, narrower trail on wet stretches. Fade at both ends.
+          const lock = q.lock * clamp((q.v - 1) / 7);
+          const strength = Math.max(0.39 * clamp(w.wet * 1.6), lock * (0.48 - 0.21 * w.wet));
+          const begin = weight[j - 2];
+          const seam = traveled > 2 || reset || !begin;
           for (const side of [0, 1]) {
             const old = previous[prior + side];
-            const d = side ? 0.104 : -0.104;
+            const d = (side ? 1 : -1) * (0.093 + 0.027 * lock);
             const patch = offset(w, 0, d);
             contact.set(patch.x, w.y + 0.03, -patch.z);
-            if (w.wet < 0.15 || traveled > 2 || reset) old.copy(contact);
+            if (seam) old.copy(contact);
+            density.setXYZW(first + side, 1, 1, 1, seam ? 0 : begin);
+            density.setXYZW(first + 2 + side, 1, 1, 1, strength);
             marks.setXYZ(first + side, old.x, old.y, old.z);
             marks.setXYZ(first + 2 + side, contact.x, contact.y, contact.z);
             old.copy(contact);
           }
+          weight[j - 2] = strength;
+          density.copyAt(first + 4, density, first + 2);
+          density.copyAt(first + 5, density, first + 1);
           marks.copyAt(first + 4, marks, first + 2);
           marks.copyAt(first + 5, marks, first + 1);
           stripe.setDrawRange(0, Math.max(stripe.drawRange.count, first + 6));
           trackIndex = (trackIndex + 1) % 120;
         }
-        marks.needsUpdate = true;
+        density.needsUpdate = marks.needsUpdate = true;
         previousS = q.s;
         lastPos = { x: q.x, z: q.z };
       }
-      for (let j = 0; j < 4; j++)
-        if (dt > 0 && q.wet[j] > 0.15 && q.v > 3 && !q.finish) {
-          for (let k = 0; k < 4; k++) {
-            const i = trail++ % 160,
-              side = j % 2 ? 1 : -1;
-            const w = wheel(q, j);
-            const drop = offset(w, 0, side * (0.04 + k * 0.078));
-            birth[i] = r.time;
-            drops.set([drop.x, drop.y + 0.07, -drop.z], i * 3);
-          }
-        }
-      for (let i = 0; i < 160; i++) {
-        const age = r.time - birth[i];
-        if (age < 0 || age > 0.52) drops[i * 3 + 1] = -10;
-        else drops[i * 3 + 1] += dt * ((2.9 * (i % 7)) / 7 - 10 * age);
-      }
-      geo.attributes.position.needsUpdate = true;
+      wake.hide();
+      exposure(-1);
       marker.visible = false;
       renderer.shadowMap.autoUpdate = false;
-      if (Math.abs((r.mode === 'free' ? q.road.u : q.s) - probeAt) > 85 || reset) {
-        probeAt = r.mode === 'free' ? q.road.u : q.s;
-        probe.position.set(p.x, p.y + 1.78, -p.z);
-        scene.environment = null;
-        probe.update(renderer, scene);
-        scene.environment = env.texture;
-      }
-      land.reflect(renderer, camera, p.y);
+      const wet = inside < 1 || p.road.u < 562 || p.road.u > 854;
+      terrain.outside.value = null;
+      for (const m of cars) m.reflection.visible = true;
+      land.reflect(renderer, camera, p.y, wet);
+      cars[0].reflection.visible = false;
+      // Capture the same instant in every direction. A rolling face at
+      // 60 Hz leaves the glass and clearcoat up to five frames behind.
+      probe.position.set(p.x, p.y + 1.37, -p.z);
+      probe.update(renderer, scene);
+      terrain.outside.value = env.texture;
       marker.visible = !garage;
-      for (const m of cars) m.group.visible = true;
+      for (const m of cars) {
+        m.reflection.visible = false;
+        m.group.visible = true;
+      }
       renderer.shadowMap.needsUpdate = true;
+      wake(r, reset, !garage && !reduced, canvas.height);
+      exposure(garage || !blur ? 0 : q.v);
+      if (!frames) renderer.compile(scene, camera);
       renderer.render(scene, camera);
       frames++;
     },
@@ -346,10 +406,11 @@ export function view(canvas: HTMLCanvasElement) {
       });
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
-      softness.dispose();
       sun.shadow.dispose();
       land.mirror.dispose();
+      land.pool.dispose();
       env.dispose();
+      fumes.dispose();
       renderer.dispose();
     },
   };

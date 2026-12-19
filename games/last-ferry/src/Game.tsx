@@ -1,6 +1,23 @@
+import { Icon } from './Symbol';
+import '@fontsource/roboto-condensed/500.css';
+import '@fontsource/roboto-condensed/800-italic.css';
+import '@fontsource/roboto-condensed/900-italic.css';
 import { useEffect, useRef, useState } from 'react';
 import '@fontsource/roboto-condensed/700.css';
-import { create, H, order, place, recover, specs, tick, drivers, tied, type Mode } from './race';
+import {
+  create,
+  H,
+  order,
+  place,
+  recover,
+  specs,
+  tick,
+  drivers,
+  tied,
+  downshiftSpeed,
+  type Mode,
+  type Tap,
+} from './race';
 import { angle, at, city, tracks } from './roads';
 import { chart, clock, instruments } from './instruments';
 import { view } from './view';
@@ -16,7 +33,9 @@ const keys: Record<string, string> = {
   KeyA: 'left',
   ArrowRight: 'right',
   KeyD: 'right',
-  Space: 'boost',
+  Space: 'handbrake',
+  KeyQ: 'down',
+  KeyE: 'up',
   ShiftLeft: 'boost',
   ShiftRight: 'boost',
 };
@@ -38,6 +57,16 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
   const root = useRef<HTMLDivElement>(null);
   const [en, setEn] = useState(lang === 'en');
   const t = (ru: string, eng: string) => (en ? eng : ru);
+  const controls = [
+    ['left', 'A', '←'],
+    ['right', 'D', '→'],
+    ['down', 'Q', t('Ниже', 'Down')],
+    ['up', 'E', t('Выше', 'Up')],
+    ['handbrake', t('Пробел', 'Space'), t('Ручник', 'Handbrake')],
+    ['boost', 'Shift', t('Нитро', 'Nitro')],
+    ['brake', 'S ↓', t('Тормоз', 'Brake')],
+    ['gas', 'W ↑', t('Газ', 'Gas')],
+  ];
   const titles = [
     t('Большой залив', 'Grand Bay'),
     t('Перевал', 'Mountain pass'),
@@ -50,8 +79,18 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
     const hud = instruments(find('hud') as HTMLCanvasElement);
     const map = chart(find('map') as HTMLCanvasElement);
     const sound = audio();
-    let demo = 0,
-      boostPressed = false;
+    let preview: ReturnType<typeof create> | undefined;
+    let demo = 0;
+    const queue: Tap[] = [];
+    const flash = new Map<string, number>();
+    function press(id: string, name: string) {
+      if (!down(name) && (name === 'boost' || name === 'down' || name === 'up') && queue.length < 8)
+        queue.push(name);
+      // Keep short paddle taps visible without stretching the physical input.
+      if (!id.startsWith('p') || ['up', 'down', 'boost'].includes(name))
+        flash.set(name, performance.now() + 120);
+      held.set(id, name);
+    }
     const held = new Map<string, string>(),
       down = (name: string) => [...held.values()].includes(name);
     const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
@@ -67,30 +106,37 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       acc = 0;
     let reduced =
       read('still') === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : read('still') === '1';
+    // Honour the old reduced-motion choice on first use. Both settings
+    // are independent after that, including after a locale switch.
+    let blur = read('blur') === null ? !reduced : read('blur') === '1';
+    const graphics = find('graphics') as HTMLDialogElement;
     let muted = read('mute') === '1',
       lesson = 0;
     const record = () => [index, level, model].join('.');
     function settings() {
-      find('motion').textContent = reduced ? t('Эффекты −', 'Effects −') : t('Эффекты +', 'Effects +');
       (find('rev') as HTMLButtonElement).disabled = muted;
-      find('sound').textContent = t('Звук ', 'Sound ') + (muted ? '−' : '+');
+      for (const [key, on] of [
+        ['sound', !muted],
+        ['motion', !reduced],
+        ['blur', blur],
+      ] as const) {
+        const node = find(key);
+        node.setAttribute('aria-pressed', String(on));
+        if (key !== 'sound') continue;
+        node.title = t('Звук', 'Sound') + ' · ' + (on ? t('вкл', 'on') : t('выкл', 'off'));
+      }
     }
     function refresh() {
       const spec = specs[model];
-      find('model').textContent = spec.name + '  /  V' + [6, 8, 12][model];
-      find('stat').textContent =
-        ['3.85', '3.24', '3.80'][model] +
-        t(' с до 100', ' s to 100') +
-        '   /   ' +
-        [258, 277, 321][model] +
-        t(' км/ч', ' km/h');
-      find('spec').textContent =
-        spec.mass +
-        t(' кг  ·  ', ' kg  ·  ') +
-        spec.limit +
-        ' RPM  ·  ' +
-        [t('Манёвренность', 'Agility'), t('Разгон', 'Launch'), t('Скорость', 'Top speed')][model];
-      find('course').textContent = titles[index];
+      find('model').textContent = spec.name;
+      find('engine').textContent = 'V' + [6, 8, 12][model];
+      find('sequence').textContent = '0' + (model + 1) + ' / 03';
+      find('spec').textContent = spec.mass + t(' кг', ' kg');
+      find('sprint').textContent =
+        ['3.86', '3.25', '3.82'][model].replace('.', en ? '.' : ',') + t(' с', ' s');
+      find('max').textContent = [256, 275, 318][model] + t(' км/ч', ' km/h');
+      find('trackNo').textContent = '0' + (index + 1) + ' / 03';
+      find('courseName').textContent = titles[index];
       const route = tracks[index];
       let turns = 0,
         prev = 0;
@@ -101,14 +147,12 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
         prev = a;
       }
       find('info').textContent =
-        (route.line.length / 1000).toFixed(2) +
+        (route.line.length / 1000).toFixed(2).replace('.', en ? '.' : ',') +
         t(' км · ', ' km · ') +
         turns * route.laps +
         t(' пов.', ' turns') +
         (route.laps > 1 ? t(' · 2 круга', ' · 2 laps') : '');
-      find('level').textContent =
-        t('Соперники · ', 'Rivals · ') +
-        [t('Новички', 'Rookie'), t('Пилоты', 'Club'), t('Профи', 'Pro')][level];
+      find('levelName').textContent = [t('Новички', 'Rookie'), t('Пилоты', 'Club'), t('Профи', 'Pro')][level];
       const best = read(record());
       find('best').textContent = best ? t('Рекорд ', 'Best ') + clock(+best) : '';
       map.draw(r, page === 'nav');
@@ -119,7 +163,13 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       sound.enable(s === 'drive' && !muted);
       page = el.dataset.page = s;
       held.clear();
-      boostPressed = false;
+      flash.clear();
+      if (s === 'drive') {
+        find('tip').textContent = '';
+        find('feedback').textContent = '';
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      }
+      queue.length = 0;
       last = performance.now();
       acc = 0;
       el.dataset.mode = r.mode;
@@ -183,10 +233,12 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       show('result');
     }
     function key(e: KeyboardEvent) {
+      if (graphics.open) return;
       if (e.type === 'keyup') {
         held.delete(e.code);
         return;
       }
+      if (page === 'drive' && keys[e.code]) e.preventDefault();
       if (e.repeat) return;
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (page === 'pause' || page === 'nav') show('drive');
@@ -205,10 +257,9 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       if (page !== 'drive') return;
       if (keys[e.code]) {
         e.preventDefault();
-        held.set(e.code, keys[e.code]);
-        if (keys[e.code] === 'boost') boostPressed = true;
+        press(e.code, keys[e.code]);
       }
-      if (e.code === 'KeyR') recover(r, r.grid[0]);
+      if (e.code === 'KeyR') actions.reset();
       if (e.code === 'KeyM' && r.mode === 'free') show('nav');
     }
     const actions: Record<string, () => void> = {
@@ -236,6 +287,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       rev: () => {
         if (!muted && !demo) {
           sound.reset();
+          preview = create(0, model, 1, 'free');
           demo = 3;
           sound.enable(true);
         }
@@ -247,13 +299,24 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
         save('mute', String(+muted));
         settings();
       },
+      graphics: () => graphics.showModal(),
+      done: () => graphics.close(),
+      blur: () => {
+        blur = !blur;
+        save('blur', String(+blur));
+        settings();
+      },
       motion: () => {
         reduced = !reduced;
         save('still', String(+reduced));
+        save('blur', String(+blur));
         settings();
       },
       lang: () => setEn(!en),
-      reset: () => recover(r, r.grid[0]),
+      reset: () => {
+        queue.length = 0;
+        recover(r, r.grid[0]);
+      },
       nav: () => show('nav'),
       clear: () => {
         r.nav = r.goal = null;
@@ -268,8 +331,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       for (const b of pads) {
         b.onpointerdown = (e) => {
           b.setPointerCapture(e.pointerId);
-          if (b.dataset.pad === 'boost') boostPressed = true;
-          held.set('p' + e.pointerId, b.dataset.pad!);
+          press('p' + e.pointerId, b.dataset.pad!);
         };
         b.onpointerup =
           b.onpointercancel =
@@ -325,12 +387,14 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
           gas: down('gas'),
           brake: down('brake'),
           turn: +down('right') - +down('left'),
-          nitro: boostPressed || down('boost'),
+          handbrake: down('handbrake'),
+          nitro: false,
         };
         while (acc + 1e-9 >= H && !q.finish) {
-          tick(r, input);
+          const tap = queue.shift();
+          tick(r, tap ? { ...input, tap } : input);
           acc -= H;
-          boostPressed = false;
+
           if (r.mode === 'lesson') {
             if (q.v > 8 && !lesson) lesson = 1;
             if (lesson === 1 && input.turn > 0 && q.s > 49) lesson = 2;
@@ -346,38 +410,96 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
           }
         }
         if (q.finish) {
-          scene.draw(r, dt, reduced);
+          scene.draw(r, dt, reduced, false, 0, blur);
           result();
         }
-        for (const b of pads) b.classList.toggle('on', down(b.dataset.pad!));
-        find('tip').textContent =
-          r.mode === 'lesson'
-            ? [
-                t('Держи газ', 'Hold the throttle'),
-                q.s < 49
-                  ? t('К стрелкам по прямой', 'Drive up to the arrows')
-                  : t('Коротко нажми вправо', 'Tap right into the bend'),
-                t('Включи нитро на выходе', 'Boost out of the bend'),
-                t('Тормози до 60 км/ч', 'Brake to 60 km/h'),
-              ][lesson]
+        for (const b of pads) {
+          const id = b.dataset.pad!;
+          b.classList.toggle('on', down(id) || (flash.get(id) ?? 0) > now);
+          b.classList.toggle('firing', id === 'boost' && !!q.boost);
+        }
+        const lessonHint = [
+          touch ? t('Держи газ', 'Hold the throttle') : t('Держи W или ↑', 'Hold W or ↑'),
+          q.s < 49
+            ? t('Прямо до стрелок', 'Straight to the arrows')
+            : touch
+              ? t('Коснись →', 'Tap →')
+              : t('Коротко нажми D или →', 'Tap D or →'),
+          touch
+            ? t('На выходе нажми «Нитро»', 'Tap Nitro on exit')
+            : t('На выходе нажми Shift', 'Press Shift on exit'),
+          q.boost && q.s < 224
+            ? touch
+              ? t('Ещё раз «Нитро» — выключить', 'Tap Nitro again to stop')
+              : t('Ещё раз Shift — выключить', 'Press Shift again to stop')
+            : touch
+              ? t('Тормози до 60 км/ч', 'Brake to 60 km/h')
+              : t('S или ↓ до 60 км/ч', 'S or ↓ to 60 km/h'),
+        ];
+        const tip = r.count
+          ? ''
+          : r.mode === 'lesson'
+            ? lessonHint[lesson]
             : q.wrong
-              ? t('Вернись к воротам · ↺', 'Return to the gate · ↺')
+              ? touch
+                ? t('К воротам · ↺', 'Back to gate · ↺')
+                : t('К воротам · R', 'Back to gate · R')
               : q.ghost
                 ? t('Возврат', 'Reset')
-                : input.nitro && !q.boost && !q.charge
-                  ? t('Нитро кончилось', 'No nitro')
+                : '';
+        const text = (node: HTMLElement, value: string) => {
+          if (node.textContent !== value) node.textContent = value;
+        };
+        text(find('tip'), tip);
+        const limit = downshiftSpeed(q);
+        const message = {
+          '': '',
+          empty: t('Нитро кончилось', 'No nitro'),
+          off: t('Нитро выключено', 'Nitro off'),
+          lower: t('Сбавь до ', 'Slow to ') + limit + t(' км/ч', ' km/h'),
+          higher: t('Сначала разгонись', 'Speed up first'),
+          first: t('Уже первая', 'In first gear'),
+          last: t('Высшая передача', 'In top gear'),
+          braking: t('Отпусти тормоз', 'Release brake'),
+        };
+        const status = q.handbrake
+          ? t('Ручник', 'Handbrake')
+          : q.pending < 0 && limit
+            ? message.lower
+            : q.noticeTime
+              ? message[q.notice]
+              : q.boost
+                ? t('Нитро', 'Nitro') + ' · ' + q.boost.toFixed(1) + t(' с', ' s')
+                : q.gearHold && q.engineDrag > 0.53 && !q.brake
+                  ? t('Торможение двигателем', 'Engine braking')
                   : '';
+        text(find('feedback'), status);
+        const live = find('feedback');
+        live.dataset.kind = q.handbrake ? 'hand' : q.boost ? 'boost' : 'gear';
+        const speed = t('Передача ', 'Gear ') + q.gear + ' · ' + Math.round(q.v * 3.6) + t(' км/ч', ' km/h');
+        const panel = find('hud');
+        if (panel.getAttribute('aria-label') !== speed) panel.setAttribute('aria-label', speed);
         hud(r, en, touch);
         sound.send(r);
       }
-      if (page === 'home' && demo) {
+      if (page === 'home' && demo && preview) {
         demo = Math.max(0, demo - dt);
-        q.load = +(demo > 1);
-        q.rpm = 950 + Math.sin(((3 - demo) * Math.PI) / 3) ** 2 * (specs[model].limit - 1130);
-        sound.send({ ...r, grid: [q] });
+        // Idle, open the throttle, lift at peak rpm and let the crank coast.
+        // Never feed the garage the previous race's road, impacts or boost.
+        const t = 3 - demo;
+        const rev =
+          t < 0.28
+            ? 0
+            : t < 1.37
+              ? Math.sin((((t - 0.28) / 1.09) * Math.PI) / 2) ** 2
+              : (Math.exp(-2.18 * (t - 1.37)) - 0.0286) / 0.9714;
+        const idleCar = preview.grid[0];
+        idleCar.load = Number(t > 0.28 && t < 1.37);
+        idleCar.rpm = 950 + Math.max(0, rev) * (specs[model].limit - 1180);
+        sound.send(preview);
         if (!demo) sound.enable(false);
       }
-      if (page === 'home' || page === 'drive') scene.draw(r, dt, reduced, page === 'home', orbit);
+      if (page === 'home' || page === 'drive') scene.draw(r, dt, reduced, page === 'home', orbit, blur);
       raf = requestAnimationFrame(frame);
     }
     show('home');
@@ -395,73 +517,164 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
   return (
     <div ref={root} className="zr">
       <canvas className="zr-scene" />
-      <canvas className="zr-hud" />
+      <canvas className="zr-hud" role="img" />
       <div className="zr-home">
-        <button className="zr-spin" aria-label={t('Повернуть или сменить машину', 'Turn or change car')} />
+        <button className="zr-spin" aria-label={t('Повернуть или сменить машину', 'Rotate or change car')} />
         <header>
-          <a href="/games">← Iva Games</a>
-          <button data-act="lang">{en ? 'RU' : 'EN'}</button>
+          <a href="/games" aria-label={t('В каталог Iva Games', 'Iva Games')}>
+            <Icon id="back" />
+            <span>Iva Games</span>
+          </a>
+          <div className="zr-title">
+            <i />
+            {t('ЗАРЕВО', 'ZAREVO')}
+          </div>
         </header>
-        <div className="zr-title">{t('ЗАРЕВО', 'ZAREVO')}</div>
         <div className="zr-garage">
-          <div>
-            <button data-act="prev" aria-label={t('Предыдущая машина', 'Previous car')}>
-              ❮
-            </button>
+          <div className="zr-brand">
             <strong className="zr-model" />
-            <button data-act="next" aria-label={t('Следующая машина', 'Next car')}>
-              ❯
+            <em className="zr-engine" />
+            <button
+              data-act="rev"
+              className="zr-rev"
+              aria-label={t('Послушать мотор', 'Rev engine')}
+              title={t('Послушать мотор', 'Rev engine')}
+            >
+              <Icon id="rev" />
+              <span>{t('Мотор', 'Rev')}</span>
             </button>
           </div>
-          <span className="zr-spec" />
-          <span className="zr-stat" />
+          <div className="zr-stats">
+            <div>
+              <small>0–100</small>
+              <span className="zr-sprint" />
+            </div>
+            <div>
+              <small>{t('Скорость', 'Top speed')}</small>
+              <span className="zr-max" />
+            </div>
+            <div>
+              <small>{t('Масса', 'Weight')}</small>
+              <span className="zr-spec" />
+            </div>
+          </div>
+          <div className="zr-choose">
+            <button data-act="prev" aria-label={t('Предыдущая машина', 'Previous car')}>
+              <Icon id="left" />
+            </button>
+            <span className="zr-sequence" />
+            <button data-act="next" aria-label={t('Следующая машина', 'Next car')}>
+              <Icon id="right" />
+            </button>
+          </div>
         </div>
       </div>
       <div className="zr-side">
-        <button className="zr-course" data-act="course" />
+        <div className="zr-event">
+          <span>{t('Трасса', 'Course')}</span>
+          <span className="zr-trackNo" />
+        </div>
+        <button className="zr-course" data-act="course">
+          <span className="zr-courseName" />
+          <Icon id="right" />
+        </button>
         <span className="zr-info" />
-        <canvas className="zr-map" width="640" height="430" />
+        <canvas className="zr-map" width="800" height="510" aria-label={t('Карта трассы', 'Route map')} />
         <span className="zr-best" />
-        <button className="zr-level" data-act="level" />
+        <button className="zr-level" data-act="level">
+          <span>{t('Соперники', 'Rivals')}</span>
+          <b className="zr-levelName" />
+          <Icon id="right" />
+        </button>
         <button className="zr-go" data-act="race">
-          {t('На старт', 'Race')} ↗
+          {t('На старт', 'Race')} <Icon id="arrow" />
         </button>
         <div className="zr-row">
-          <button data-act="free">{t('Свободная езда', 'Free ride')}</button>
-          <button data-act="lesson">{t('Урок', 'Lesson')}</button>
+          <button data-act="free">
+            <Icon id="road" />
+            {t('Свободная езда', 'Free ride')}
+          </button>
+          <button data-act="lesson">
+            <Icon id="book" />
+            {t('Урок', 'Lesson')}
+          </button>
         </div>
         <div className="zr-navigation">
-          <p>{t('Нажми на дорогу', 'Tap a road')}</p>
+          <p>{t('Выбери дорогу на карте', 'Pick a road on the map')}</p>
           <button data-act="clear">{t('Убрать путь', 'Clear route')}</button>
           <button data-act="resume">{t('Назад', 'Back')}</button>
         </div>
       </div>
       <div className="zr-settings">
-        <button className="zr-rev" data-act="rev">
-          {t('Мотор', 'Rev')} ♪
+        <button className="zr-sound" data-act="sound" aria-label={t('Звук', 'Sound')}>
+          <Icon id="sound" />
+          <Icon id="silent" />
         </button>
-        <button className="zr-sound" data-act="sound" />
-        <button className="zr-motion" data-act="motion" />
+        <button
+          className="zr-options"
+          data-act="graphics"
+          aria-label={t('Графика', 'Graphics')}
+          title={t('Графика', 'Graphics')}
+          aria-haspopup="dialog"
+        >
+          <Icon id="options" />
+          <span>{t('Графика', 'Graphics')}</span>
+        </button>
+        <button data-act="lang">{en ? 'RU' : 'EN'}</button>
       </div>
+      <dialog className="zr-graphics" aria-label={t('Графика', 'Graphics')}>
+        <h2>{t('Графика', 'Graphics')}</h2>
+        <button className="zr-blur" data-act="blur">
+          <span>
+            {t('Размытие по краям', 'Motion blur')}
+            <small>{t('Чем выше скорость, тем сильнее эффект.', 'Stronger at higher speeds.')}</small>
+          </span>
+          <i aria-hidden="true" />
+        </button>
+        <button className="zr-motion" data-act="motion">
+          <span>
+            {t('Движение камеры', 'Camera motion')}
+            <small>
+              {t('Наклон в поворотах и отдаление на нитро.', 'Lean on turns and pull back on boost.')}
+            </small>
+          </span>
+          <i aria-hidden="true" />
+        </button>
+        <button className="zr-done" data-act="done">
+          {t('Готово', 'Done')}
+        </button>
+      </dialog>
       <div className="zr-drive">
         <div className="zr-tools">
-          <button data-act="nav">{t('Карта', 'Map')}</button>
-          <button data-act="reset" aria-label={t('На дорогу', 'Recover')}>
-            ↺
+          <button data-act="nav" title={t('Карта · M', 'Map · M')} aria-label={t('Карта', 'Map')}>
+            <Icon id="map" />
+            <small>M</small>
           </button>
-          <button aria-label={t('Пауза', 'Pause')} data-act="pause">
-            Ⅱ
+          <button
+            data-act="reset"
+            title={t('На дорогу · R', 'Recover · R')}
+            aria-label={t('На дорогу', 'Recover')}
+          >
+            <Icon id="reset" />
+            <small>R</small>
+          </button>
+          <button data-act="pause" title={t('Пауза · Esc', 'Pause · Esc')} aria-label={t('Пауза', 'Pause')}>
+            <Icon id="pause" />
+            <small>Esc</small>
           </button>
         </div>
         <span className="zr-tip" />
+        <span className="zr-feedback" role="status" />
         <div className="zr-pads">
-          {['left', 'right', 'brake', 'gas', 'boost'].map((k, i) => (
-            <span key={k} data-pad={k}>
-              <b>{['A', 'D', 'S', 'W', 'Space'][i]}</b>
-              {['←', '→', t('Тормоз', 'Brake'), t('Газ', 'Gas'), t('Нитро', 'Nitro')][i]}
+          {controls.map(([id, key, label]) => (
+            <span key={id} data-pad={id} aria-label={label}>
+              <b>{key}</b>
+              {(['left', 'right', 'down', 'up', 'handbrake', 'boost'] as const).map((x) =>
+                id === x ? <Icon key={x} id={x} /> : null,
+              )}
+              <span>{label}</span>
             </span>
           ))}
-          <small>R ↺ · Esc Ⅱ</small>
         </div>
       </div>
       <div className="zr-modal">
@@ -472,16 +685,57 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
         </div>
         <div className="zr-places" />
         <h2 className="zr-pause">{t('Пауза', 'Paused')}</h2>
-        <h2 className="zr-error">{t('Вылетел с линии', 'Off line')}</h2>
+        <div className="zr-pause zr-help">
+          <div>
+            <b>{t('Газ и тормоз', 'Throttle and brake')}</b>
+            <span>W / S · ↑ / ↓</span>
+          </div>
+          <div>
+            <b>{t('Руль', 'Steering')}</b>
+            <span>A / D · ← / →</span>
+          </div>
+          <div>
+            <b>{t('Передача ниже / выше', 'Gear down / up')}</b>
+            <span>Q / E</span>
+          </div>
+          <div>
+            <b>{t('Ручник', 'Handbrake')}</b>
+            <span>{t('Пробел', 'Space')}</span>
+          </div>
+          <div>
+            <b>{t('Нитро вкл. / выкл.', 'Nitro on / off')}</b>
+            <span>Shift</span>
+          </div>
+          <p>
+            {t(
+              'Перед поворотом отпусти газ и понизь передачу. Для заноса коротко нажми ручник.',
+              'Lift and shift down before a tight turn. Tap the handbrake to slide the rear wheels.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Через 4,5 с вернётся автомат. Нажми нитро ещё раз или затормози, чтобы сберечь остаток.',
+              'Auto resumes after 4.5 s. Tap nitro again or brake to save the rest.',
+            )}
+          </p>
+        </div>
+        <h2 className="zr-error">{t('Вне трассы', 'Off line')}</h2>
         <p className="zr-error">
           {t(
-            'Сбрось газ перед дугой. Рули короткими нажатиями.',
+            'Сбавь скорость перед дугой. Поворачивай короткими нажатиями.',
             'Lift before the bend. Steer in short taps.',
           )}
         </p>
         <h2 className="zr-passed">{t('К старту готов', 'Ready to race')}</h2>
+        <p className="zr-passed">
+          {t(
+            'Перед крутым поворотом отпусти газ и понизь передачу. Двигатель поможет затормозить.',
+            'Lift and downshift before a tight turn to slow down with the engine.',
+          )}
+        </p>
         <button data-act="resume" className="zr-pause zr-go">
           {t('Продолжить', 'Resume')}
+          <Icon id="arrow" />
         </button>
         <button data-act="race" className="zr-start">
           {t('В гонку', 'Race')}
