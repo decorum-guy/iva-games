@@ -50,6 +50,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
     const hud = instruments(find('hud') as HTMLCanvasElement);
     const map = chart(find('map') as HTMLCanvasElement);
     const sound = audio();
+    let preview: ReturnType<typeof create> | undefined;
     let demo = 0,
       boostPressed = false;
     const held = new Map<string, string>(),
@@ -236,6 +237,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       rev: () => {
         if (!muted && !demo) {
           sound.reset();
+          preview = create(0, model, 1, 'free');
           demo = 3;
           sound.enable(true);
         }
@@ -370,11 +372,21 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
         hud(r, en, touch);
         sound.send(r);
       }
-      if (page === 'home' && demo) {
+      if (page === 'home' && demo && preview) {
         demo = Math.max(0, demo - dt);
-        q.load = +(demo > 1);
-        q.rpm = 950 + Math.sin(((3 - demo) * Math.PI) / 3) ** 2 * (specs[model].limit - 1130);
-        sound.send({ ...r, grid: [q] });
+        // Idle, open the throttle, lift at peak rpm and let the crank coast.
+        // Never feed the garage the previous race's road, impacts or boost.
+        const t = 3 - demo;
+        const rev =
+          t < 0.28
+            ? 0
+            : t < 1.37
+              ? Math.sin((((t - 0.28) / 1.09) * Math.PI) / 2) ** 2
+              : (Math.exp(-2.18 * (t - 1.37)) - 0.0286) / 0.9714;
+        const idleCar = preview.grid[0];
+        idleCar.load = Number(t > 0.28 && t < 1.37);
+        idleCar.rpm = 950 + Math.max(0, rev) * (specs[model].limit - 1180);
+        sound.send(preview);
         if (!demo) sound.enable(false);
       }
       if (page === 'home' || page === 'drive') scene.draw(r, dt, reduced, page === 'home', orbit);
