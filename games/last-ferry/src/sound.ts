@@ -100,6 +100,8 @@ export function signal(r: Race) {
     voices,
     speed: q.v / 75,
     skid: q.slip,
+    lock: q.lock,
+    lateral: clamp(Math.abs(q.side) / 4.5),
     boost: +(!!q.boost && !q.brake),
     brake: +q.brake,
     force: q.hit,
@@ -302,15 +304,21 @@ export class Motor {
 // The two delay lines feed one another through a lossy wall reflection.
 class RoadSide {
   tread = new Resonator();
-  squeal = new Resonator();
+  shoulder = new Resonator();
+  belt = new Resonator();
+  treadBlocks = new Resonator();
   jet = new Resonator();
   body = new Resonator();
   air = 0;
   spray = 0;
   mist = 0;
   wet = 0;
-  phase = 0;
-  pitch = 0;
+  rough = 0;
+  flutter = 0;
+  pressure = 0;
+  target = 0;
+  lock = 0;
+  normal = 1;
   scrub = 0;
   drag = 0;
   echo = new Float32Array(32768);
@@ -323,7 +331,15 @@ class RoadSide {
   ) {}
   tune(b: Signal, sr: number, boost: number) {
     this.tread.tune(157 + b.speed * 178 + this.side * 14, sr);
-    this.squeal.tune(870 + 352 * b.skid + this.side * 64, sr);
+    // Lateral loading starts as a soft broad rub. A locked rear tyre
+    // slides even with a straight steering wheel. No free-running tone.
+    this.target = clamp(b.skid * (0.38 + 0.54 * b.skid) + 0.21 * b.lateral + 0.09 * b.lock);
+    this.normal = clamp(b.speed * 8) * (1 - 0.25 * b.corner * this.side);
+    const bend =
+      1 + 0.21 * this.scrub - 0.13 * this.lock + 0.046 * this.side + 0.052 * this.flutter + 0.046 * b.speed;
+    this.shoulder.tune(369 * bend, sr);
+    this.belt.tune(742 * bend, sr);
+    this.treadBlocks.tune((1420 + 320 * b.speed) * bend, sr);
     this.jet.tune(1220 + boost * 1360 + this.side * 186, sr);
     this.body.tune(76 + this.side * 7, sr);
     this.early = Math.round(sr * (0.023 + this.side * 0.0061));
@@ -341,21 +357,33 @@ class RoadSide {
     this.mist += (mist - this.mist) * Math.min(0.94, k * 15400);
     this.spray += (this.mist - this.spray) * k * 2550;
     this.wet += (water - this.wet) * k * (water > this.wet ? 116 : 19);
-    this.scrub += (b.skid - this.scrub) * k * 61;
+    this.scrub += (this.target - this.scrub) * k * (this.target > this.scrub ? 35 : 18);
+    this.lock += (b.lock - this.lock) * k * 26;
+    // Low-frequency texture modulates contact pressure, using the
+    // existing road seed without advancing the engine or spray streams.
+    this.flutter += (breeze - this.flutter) * k * 184;
+    this.pressure += (mist - this.pressure) * k * 890;
+    this.rough += (n - this.rough) * Math.min(0.94, k * 10700);
     this.drag += (b.rub - this.drag) * k * 92;
     const wind = this.air * b.speed * b.speed * 0.38;
     const tyre = this.tread.band(n, 0.71) * b.speed * (0.19 + b.brake * 0.089);
     const waterNoise = (this.mist - this.spray) * (0.148 + 0.11 * Math.abs(this.air)) * b.speed * this.wet;
-    this.pitch += (n - this.pitch) * k * 242;
-    const hz = 714 + this.side * 49 + 244 * this.scrub + 137 * b.speed + 460 * this.pitch;
-    this.phase = (this.phase + hz * k) % 1;
-    const force =
-      this.scrub * (1 - 0.66 * this.wet) * (1 - 0.26 * b.corner * this.side) * Math.min(1, b.speed * 9);
-    const squeak = force * (this.squeal.band(n, 0.24) * 0.112 + 0.066 * Math.sin(this.phase * 2 * Math.PI));
+    const load = this.scrub * this.normal * (1 - 0.78 * this.wet);
+    const grit = clamp(0.94 + 1.58 * this.pressure + 3.4 * this.flutter, 0.48, 1.52);
+    const rubber = this.shoulder.band(this.rough, 0.82);
+    const belt = this.belt.band(n, 0.43 - 0.22 * this.scrub);
+    const blocks = this.treadBlocks.band(mist, 0.53);
+    const friction =
+      load *
+      grit *
+      ((0.144 + 0.071 * this.lock) * rubber +
+        (0.035 + 0.056 * this.scrub) * belt +
+        (0.033 + 0.039 * this.lock) * blocks +
+        0.039 * (n - this.rough) * this.lock);
     const contact = this.body.band(n, 0.34) * (impact * 1.86 + this.drag * 0.32);
     const scrape = (this.drag * b.speed * 0.109 + impact * 0.19) * (n + this.mist);
     const jet = (this.jet.band(breeze, 0.65) * 0.062 + this.air * 0.31) * boost;
-    return tyre + waterNoise + wind + squeak + contact + scrape + jet;
+    return tyre + waterNoise + wind + friction + contact + scrape + jet;
   }
   reflection(j: number, k: number) {
     const late = this.echo[(j - this.late) & 32767];

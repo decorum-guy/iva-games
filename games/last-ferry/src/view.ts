@@ -43,7 +43,7 @@ export function view(canvas: HTMLCanvasElement) {
   const land = surface(scene),
     terrain = world(scene, land.field, land.sun);
   land.light.value = +art;
-  const env = new T.WebGLCubeRenderTarget(128, {
+  const env = new T.WebGLCubeRenderTarget(art && !matchMedia('(pointer: coarse)').matches ? 192 : 128, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
@@ -52,7 +52,6 @@ export function view(canvas: HTMLCanvasElement) {
   const lightBasis = new T.Matrix4().lookAt(lightOffset, new T.Vector3(), new T.Vector3(0, 1, 0));
   const lightInverse = lightBasis.clone().invert();
   const probe = new T.CubeCamera(0.35, 1400, env);
-  let face = 0;
   // Join successive rear contact patches in world space, including during a slide.
   const rubber = new T.MeshBasicMaterial({
     color: 0x121417,
@@ -175,11 +174,12 @@ export function view(canvas: HTMLCanvasElement) {
   let frameW = 0,
     frameH = 0,
     clearance = 0;
-  const studio = car(0, 0, at(city.roads.AB, 46));
+  // Keep the parked car on its own wheelbase and track width.
+  const garageCars = specs.map((_, model) => car(0, model, at(city.roads.AB, 46)));
   return {
-    draw(r: Race, dt: number, reduced: boolean, garage = false, orbit = 0) {
+    draw(r: Race, dt: number, reduced: boolean, garage = false, orbit = 0, blur = !reduced) {
       const q = r.grid[0],
-        p = garage ? studio : q;
+        p = garage ? garageCars[q.model] : q;
       const reset = garage !== wasGarage || !frames || q.s < previousS - 3 || q.ghost > 1.32;
       wasGarage = garage;
       const w = canvas.clientWidth,
@@ -267,15 +267,15 @@ export function view(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix();
       terrain.move(p.x, p.y, p.z, land.quality.value ? 490 : 350);
       for (const m of models.values()) m.group.visible = false;
-      const visible = (garage ? [studio] : r.grid).filter((v) => !v.finish || v === q);
+      const visible = (garage ? [p] : r.grid).filter((v) => !v.finish || v === q);
       fumes.begin();
       for (const fit of land.fittings.value) fit.set(0, 0, 0, 0);
       const cars = visible
         .filter((v) => dist(v, p) < 220)
         .map((v) => {
-          const m = model(v.id, v === studio ? q.model : v.model);
+          const m = model(v.id, v.model);
           const hot = m.update(v, dist(v, p), r.time, reduced);
-          const spec = specs[v === studio ? q.model : v.model];
+          const spec = specs[v.model];
           land.brakes.value[v.id] = +v.brake;
           land.fleet.value[v.id].set(v.x, -v.z, Math.cos(v.a), Math.sin(v.a));
           land.fittings.value[v.id].set(spec.width * 0.408, spec.base * 0.5, Math.abs(m.exhausts[0][0]), hot);
@@ -377,16 +377,10 @@ export function view(canvas: HTMLCanvasElement) {
       for (const m of cars) m.reflection.visible = true;
       land.reflect(renderer, camera, p.y, wet);
       cars[0].reflection.visible = false;
-      // Rolling local cube. Keep the player and HUD out of the reflection.
+      // Capture the same instant in every direction. A rolling face at
+      // 60 Hz leaves the glass and clearcoat up to five frames behind.
       probe.position.set(p.x, p.y + 1.37, -p.z);
-      if (reset) probe.update(renderer, scene);
-      else {
-        probe.updateMatrixWorld();
-        renderer.setRenderTarget(env, face);
-        renderer.render(scene, probe.children[face] as T.PerspectiveCamera);
-        face = (face + 1) % 6;
-        renderer.setRenderTarget(null);
-      }
+      probe.update(renderer, scene);
       terrain.outside.value = env.texture;
       marker.visible = !garage;
       for (const m of cars) {
@@ -395,7 +389,7 @@ export function view(canvas: HTMLCanvasElement) {
       }
       renderer.shadowMap.needsUpdate = true;
       wake(r, reset, !garage && !reduced, canvas.height);
-      exposure(garage || reduced ? 0 : q.v);
+      exposure(garage || !blur ? 0 : q.v);
       if (!frames) renderer.compile(scene, camera);
       renderer.render(scene, camera);
       frames++;

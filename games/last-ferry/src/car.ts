@@ -66,7 +66,7 @@ export function coupe(
   const exhaustMetal = chrome.clone();
   const glass = mat(0x152934, 0.16, 0.174);
   glass.transparent = true;
-  glass.opacity = 0.69;
+  glass.opacity = 0.76;
   glass.depthWrite = false;
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
@@ -74,7 +74,7 @@ export function coupe(
     [paint, 0.263, 0.285],
     [chrome, 0.56, 1.42],
     [exhaustMetal, 0.282, 1.32],
-    [glass, 0.346, 0.26],
+    [glass, 0.45, 0.48],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -93,7 +93,7 @@ export function coupe(
      // Correct reflections for the distance from the centre of the car.
      vec3 radius=mat3(modelMatrix)*panel;
      vec3 ray=normalize(reflected+radius*mix(.074,.23,smoothstep(.12,.65,-reflected.y)));
-     float footprint=length(fwidth(ray))*48.;
+     float footprint=length(fwidth(ray))*80.;
      float level=max(cone,log2(max(1.,footprint)));
      vec3 cell=floor(panel*133.);
      vec3 micro=fract(cell*vec3(.1031,.1030,.0973));
@@ -109,7 +109,7 @@ export function coupe(
      outgoingLight+=diffuseColor.rgb*diffuseSky*.26;
      float coat=(strength+(1.-strength)*grazing*.91)*(1.-.23*wear+.022*waviness);
      outgoingLight=outgoingLight*(1.-coat*.58)+envLight*coat;
-     float dust=visible*smoothstep(.949,.999,speck);
+     float dust=.38*visible*smoothstep(.963,.999,speck);
      outgoingLight+=dust*(.008+.025*wear)*(.34+envLight*.46);
      outgoingLight*=1.+(speck-.5)*.041*visible;
      ${
@@ -123,7 +123,7 @@ export function coupe(
      // elongated reflection falls more steeply over the rear haunches.
      vec3 metal=envLight*mix(diffuseColor.rgb,vec3(1.),.14);
      outgoingLight=mix(outgoingLight,outgoingLight*.69+metal*.28,.73*edgeLight);
-     outgoingLight+=metal*.103*smoothstep(-.4,.8,axisNormal.y);
+     outgoingLight+=metal*.156*smoothstep(-.4,.8,axisNormal.y);
      float flake=smoothstep(.78,.97,speck)*visible;
      outgoingLight+=diffuseColor.rgb*flake*(.01+.31*envLight)*(.25+.75*grazing);
      // A lighter dust deposit follows the sill below the doors.
@@ -136,7 +136,7 @@ export function coupe(
      ${
        m === glass
          ? `
-       outgoingLight*=vec3(.62,.72,.81)+.17*grazing;
+       outgoingLight*=vec3(.68,.81,.94)+.16*grazing;
        float filaments=panel.z*8.;
        float aa=max(fwidth(filaments),.011);
        float line=1.-smoothstep(.0,aa,abs(fract(filaments)-.5));
@@ -278,7 +278,14 @@ export function coupe(
     const [x, y, d] = deck(z, 1);
     const s = sill(z);
     return [
-      sign * (x + 0.012 * Math.sin(t * Math.PI) - 0.064 * t ** 2 - 0.017 * rounded((t - 0.61) / 0.19)),
+      sign *
+        (x +
+          0.014 * Math.sin(t * Math.PI) -
+          0.064 * t ** 2 +
+          rounded(z / 1.14) *
+            (0.019 * rounded((t - 0.18 + 0.049 * z) / 0.065) -
+              0.023 * rounded((t - 0.59 - 0.12 * z) / 0.215)) -
+          0.017 * rounded((t - 0.61) / 0.19)),
       y + (s - y) * t,
       d,
     ];
@@ -294,9 +301,9 @@ export function coupe(
   // One cross section over the shoulders and down to the actual wheel openings.
   panels(
     sections.map((z) => [
-      ...line(8, (t) => sideAt(z, 1 - t, -1)).slice(0, -1),
+      ...line(18, (t) => sideAt(z, 1 - t, -1)).slice(0, -1),
       ...line(32, (t) => deck(z, 2 * t - 1)),
-      ...line(8, (t) => sideAt(z, t, 1)).slice(1),
+      ...line(18, (t) => sideAt(z, t, 1)).slice(1),
     ]),
     paint,
   );
@@ -640,26 +647,94 @@ export function coupe(
     );
     const seam = (z: number, t: number) => {
       const [x, y, d] = sideAt(z, t, sign);
-      return [x + sign * 0.0012, y, d];
+      return [x + sign * 0.0032, y, d];
     };
     strip(
       body,
       shell,
       [
-        seam(-0.804, 0.02),
-        seam(-0.8, 0.38),
-        seam(-0.747, 0.84),
-        seam(-0.58, 0.907),
-        seam(0.58, 0.907),
-        seam(0.714, 0.843),
-        seam(0.819, 0.2),
-        seam(0.796, 0.012),
+        ...line(16, (t) => seam(-0.804 + 0.008 * t + 0.041 * t ** 4, 0.012 + 0.794 * t)),
+        seam(-0.707, 0.875),
+        seam(-0.59, 0.908),
+        seam(-0.265, 0.908),
+        seam(0, 0.908),
+        seam(0.27, 0.908),
+        seam(0.564, 0.908),
+        seam(0.698, 0.857),
+        ...line(16, (t) => seam(0.796 - 0.05 * (1 - t) ** 3, 0.785 - 0.771 * t)),
       ],
-      0.005,
+      0.0048,
     );
-    box(body, seal, sign * waist(0) * 0.986, 0.193, 0, 0.083, 0.104, spec.base - 0.8, 0.026);
+    // The sill turns out at the wheel wells and rises into the rear vent.
+    const skirt = line(32, (t) => [t]).map(([t]) => {
+      const z = (t * 2 - 1) * (axle - 0.424);
+      const [x, y] = sideAt(z, 0.896, sign);
+      const flare = gt ? 0.12 : 0.082;
+      return [
+        [x, y, z],
+        [x + sign * flare, 0.206 + 0.048 * t ** 6, z],
+        [x + sign * (flare + 0.018), 0.179, z],
+        [x + sign * 0.026, 0.147, z],
+      ];
+    });
+    panels(skirt, gt ? shell : paint);
+    strip(
+      body,
+      seal,
+      skirt.map((row) => row[2]),
+      0.014,
+    );
+    strip(
+      body,
+      smoked,
+      skirt.map((row) => row[3]),
+      0.009,
+    );
+    // Rubber and bright reveal follow the actual window opening.
+    const frame = (t: number, v: number) => {
+      const [x, y, z] = sideGlass(t, v);
+      return [x + sign * 0.016, y + 0.002, z];
+    };
+    strip(
+      body,
+      seal,
+      line(24, (u) => frame(0.19 + u * (gt ? 0.485 : 0.535), 0.036)),
+      0.014,
+    );
+    strip(
+      body,
+      smoked,
+      line(23, (u) => frame(0.189 + u * (gt ? 0.49 : 0.54), 0.076)),
+      0.006,
+    );
+    for (const t of [0.189, gt ? 0.675 : 0.725])
+      strip(
+        body,
+        seal,
+        line(9, (u) => frame(t, u)),
+        0.011,
+      );
+    if (!gt) {
+      // The gills stay on the sheet-metal web behind the front wheel.
+      const width = axle - 0.403 - 0.802;
+      for (let j = 0; j < (muscle ? 3 : 2); j++) {
+        const path = line(7, (t) => {
+          const z = -0.811 - width * ((j + 0.42 + 0.29 * t) / (muscle ? 3 : 2));
+          const [x, y, d] = seam(z, 0.22 + 0.208 * t);
+          return [x + sign * 0.004, y, d];
+        });
+        strip(body, seal, path, muscle ? 0.015 : 0.009);
+        strip(
+          body,
+          smoked,
+          path.map(([x, y, d]) => [x, y, d + 0.011]),
+          0.004,
+        );
+      }
+    }
     const handle = seam(0.527, 0.16);
-    box(body, chrome, handle[0], handle[1], handle[2], 0.03, 0.032, 0.172);
+    box(body, seal, handle[0], handle[1], handle[2], 0.036, 0.051, 0.203, 0.023);
+    box(body, chrome, handle[0] + sign * 0.021, handle[1] + 0.005, handle[2], 0.022, 0.025, 0.165, 0.011);
     strip(
       body,
       seal,
@@ -670,12 +745,22 @@ export function coupe(
       ],
       0.029,
     );
-    const mirror = mesh(body, new T.SphereGeometry(1, 20, 10), paint, sign * 1.027, 0.986, -0.661);
-    mirror.scale.set(0.133, 0.073, 0.095);
-    mesh(body, new T.SphereGeometry(1, 16, 10), chrome, sign * 1.026, 0.989, -0.603).scale.set(
-      0.105,
-      0.053,
-      0.021,
+    // A convex glass stands proud of its rubber gasket. A paint cap and
+    // indicator wrap around the front instead of two concentric ellipsoids.
+    const mirror = (m: T.Material, y: number, z: number, w: number, h: number, d: number) => {
+      const shell = mesh(body, new T.SphereGeometry(1, 28, 14), m, sign * (1.042 - (z + 0.649) * 0.21), y, z);
+      shell.scale.set(w, h, d);
+      shell.rotation.set(0, -sign * 0.213, sign * 0.096);
+    };
+    mirror(seal, 0.983, -0.649, 0.137, 0.071, 0.091);
+    mirror(paint, 1.001, -0.672, 0.144, 0.065, 0.09);
+    mirror(smoked, 0.985, -0.585, 0.126, 0.063, 0.034);
+    mirror(chrome, 0.984, -0.569, 0.115, 0.052, 0.022);
+    strip(
+      body,
+      chrome,
+      line(12, (u) => [sign * (0.989 + 0.17 * u), 0.987 + 0.014 * (u - 0.5), -0.763 + 0.059 * u * u]),
+      0.0045,
     );
     box(body, shell, sign * 0.383, 0.939, 0.174, 0.434, 0.527, 0.189, 0.086).rotation.x = 0.21;
     box(body, seal, sign * 0.383, gt ? 1.073 : 1.193, 0.239, 0.279, 0.179, 0.168, 0.067);
@@ -857,6 +942,13 @@ export function coupe(
       strip(body, seal, pts, 0.011);
     }
   }
+  // The roof antenna has a low teardrop footprint, clear of the glass.
+  if (!gt) {
+    const [, y, z] = canopy(0.677, 0);
+    const fin = mesh(body, new T.SphereGeometry(1, 18, 8), paint, 0, y + 0.004, z);
+    fin.scale.set(0.04, 0.052, 0.113);
+    fin.rotation.x = 0.117;
+  }
   if (!gt && !muscle) {
     for (let j = -7; j <= 7; j++) {
       const pts = line(5, (t) => {
@@ -908,80 +1000,183 @@ export function coupe(
     gt ? 0.889 : muscle ? 0.747 : 0.708,
     gt ? length - 0.08 : length + 0.043,
   ).rotation.x = gt ? -1.27 : 0;
+  const rotor = mat(0x92908a, 0.52, 0.45);
+  const caliper = mat(gt ? 0xe59122 : muscle ? 0xd03817 : 0xe1220e, 0.25, 0.31);
   const wheels = axles.map(([, side], index) => {
     const carrier = new T.Group();
     group.add(carrier);
     if (index > 1) return { carrier, rim: new T.Group() };
     const rim = new T.Group();
-    mesh(rim, new T.CylinderGeometry(0.339, 0.339, 0.248, 48), rubber).rotation.z = Math.PI / 2;
-    for (const r of [0.316, 0.292, 0.246]) {
-      mesh(
-        rim,
-        new T.TorusGeometry(r, r === 0.316 ? 0.022 : 0.009, 7, 40),
-        r === 0.246 ? chrome : rubber,
-        side * (r === 0.316 ? 0.109 : 0.133),
-      ).rotation.y = Math.PI / 2;
+    // The lathe axis follows the half shaft. Tyre crown, water channels,
+    // bead, drop centre and the two machined lips have different profiles.
+    const lathe = (m: T.Material, profile: number[][]) => {
+      const section = profile.map(([x, r]) => new T.Vector2(r, x));
+      mesh(rim, new T.LatheGeometry(section, slot ? 40 : 72), m).rotation.z = (-side * Math.PI) / 2;
+    };
+    const grooves: number[][] = [];
+    for (const channel of [-0.068, -0.024, 0.024, 0.068]) {
+      grooves.push(
+        [channel - 0.006, 0.339],
+        [channel - 0.004, 0.332],
+        [channel + 0.004, 0.332],
+        [channel + 0.006, 0.339],
+      );
     }
-    for (let i = 0; i < 48; i++) {
-      const a = (i * Math.PI) / 24;
-      const tread = box(rim, shell, 0, 0.338 * Math.cos(a), 0.338 * Math.sin(a), 0.231, 0.004, 0.008, 0.001);
-      tread.rotation.set(a, 0.147, 0);
-    }
-    mesh(rim, new T.CylinderGeometry(0.241, 0.241, 0.027, 40), shell, side * 0.109).rotation.z = Math.PI / 2;
-    mesh(rim, new T.CylinderGeometry(0.191, 0.191, 0.012, 36), smoked, side * 0.125).rotation.z = Math.PI / 2;
-    box(carrier, lens, side * 0.134, 0.011, 0.165, 0.023, 0.152, 0.053);
+    lathe(rubber, [
+      [-0.128, 0.237],
+      [-0.139, 0.269],
+      [-0.132, 0.308],
+      [-0.12, 0.33],
+      [-0.096, 0.339],
+      ...grooves,
+      [0.096, 0.339],
+      [0.115, 0.334],
+      [0.127, 0.326],
+      [0.137, 0.309],
+      [0.139, 0.296],
+      [0.14, 0.294],
+      [0.139, 0.289],
+      [0.137, 0.274],
+      [0.139, 0.272],
+      [0.139, 0.267],
+      [0.131, 0.25],
+      [0.128, 0.235],
+    ]);
+    lathe(shell, [
+      [-0.128, 0.24],
+      [-0.123, 0.217],
+      [0.093, 0.218],
+      [0.139, 0.229],
+      [0.14, 0.246],
+    ]);
+    lathe(chrome, [
+      [0.124, 0.225],
+      [0.144, 0.231],
+      [0.149, 0.236],
+      [0.148, 0.244],
+      [0.144, 0.246],
+      [0.131, 0.246],
+    ]);
+    lathe(smoked, [
+      [0.123, 0.225],
+      [0.14, 0.223],
+      [0.146, 0.23],
+    ]);
+    if (!slot)
+      for (let i = 0; i < 58; i++) {
+        const a = (i * Math.PI) / 29;
+        for (const s of [-1, 1]) {
+          const tread = box(
+            rim,
+            shell,
+            s * 0.095,
+            0.336 * Math.cos(a),
+            0.336 * Math.sin(a),
+            0.049,
+            0.005,
+            0.006,
+            0.001,
+          );
+          tread.rotation.set(a, 0.31 * s, -s * 0.069);
+        }
+      }
+    const hub = (m: T.Material, at: number, r: number, depth: number, segments = 40) => {
+      mesh(rim, new T.CylinderGeometry(r, r, depth, segments), m, side * at).rotation.z = Math.PI / 2;
+    };
+    hub(shell, 0.009, 0.221, 0.042);
+    hub(rotor, 0.074, 0.193, 0.018, 56);
+    hub(smoked, 0.088, 0.111, 0.023);
+    lathe(chrome, [
+      [0.083, 0.182],
+      [0.085, 0.185],
+      [0.083, 0.189],
+    ]);
+    // The caliper follows steering and suspension but not wheel spin.
+    box(carrier, caliper, side * 0.098, 0.011, 0.158, 0.031, 0.173, 0.062, 0.021).rotation.x = 0.082;
     const spokes = [8, 5, 12][model];
-    for (let i = 0; i < 26; i++) {
-      const a = (2 * Math.PI * i) / 26;
+    for (let i = 0; i < (slot ? 24 : 56); i++) {
+      const a = (i * Math.PI) / (slot ? 12 : 28),
+        r = 0.137 + 0.026 * (i % 2);
       mesh(
         rim,
-        new T.CircleGeometry(0.007, 5),
-        seal,
-        side * 0.132,
-        0.166 * Math.cos(a),
-        0.166 * Math.sin(a),
+        new T.CircleGeometry(0.0046, 6),
+        shell,
+        side * 0.084,
+        r * Math.cos(a),
+        r * Math.sin(a),
       ).rotation.y = (side * Math.PI) / 2;
+    }
+    // Sweep each rib along a concave path with a cut bevel. The Vela
+    // forks above the hub, the Grom is dished and the Sirin is swept.
+    function rib(angle: number, branch: number) {
+      const offset: number[] = [],
+        triangles: number[] = [];
+      const segments = slot ? 4 : 8;
+      for (let j = 0; j <= segments; j++) {
+        const t = j / segments;
+        const r = 0.041 + 0.194 * t;
+        const a = angle + (gt ? 0.19 * t * t : muscle ? 0.035 * t : branch * 0.115 * t ** 0.68);
+        const width = gt ? 0.017 - 0.009 * t : muscle ? 0.041 - 0.018 * t : 0.015 - 0.005 * t;
+        const face = 0.122 + 0.044 * Math.sin(t * 1.98) + 0.008 * t - 0.012 * t ** 9;
+        const flank = [
+          [-1, -0.027],
+          [-1, -0.005],
+          [-0.71, 0.001],
+          [0.63, 0.001],
+          [1, -0.004],
+          [1, -0.027],
+        ];
+        for (const [w, d] of flank) {
+          offset.push(
+            side * (face + d),
+            r * Math.cos(a) - width * w * Math.sin(a),
+            r * Math.sin(a) + width * w * Math.cos(a),
+          );
+        }
+        if (!j) continue;
+        for (let l = 0; l < 6; l++) {
+          const k = (j - 1) * 6 + l,
+            h = (j - 1) * 6 + ((l + 1) % 6);
+          triangles.push(k, h, k + 6, h, h + 6, k + 6);
+        }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(offset, 3));
+      g.setIndex(triangles);
+      g.computeVertexNormals();
+      mesh(rim, g, chrome);
     }
     for (let i = 0; i < spokes; i++) {
       const a = (i * 2 * Math.PI) / spokes;
-      const spoke = box(
-        rim,
-        chrome,
-        side * 0.152,
-        0.127 * Math.cos(a),
-        0.127 * Math.sin(a),
-        0.023,
-        0.222,
-        muscle ? 0.061 : 0.027,
-        0.007,
-      );
-      spoke.rotation.set(a + 0.087, 0, 0.091 * side);
-      const rib = box(
-        rim,
-        smoked,
-        side * 0.163,
-        0.146 * Math.cos(a),
-        0.146 * Math.sin(a),
-        0.009,
-        0.143,
-        muscle ? 0.027 : 0.012,
-        0.003,
-      );
-      rib.rotation.set(a + 0.1, 0, 0.074 * side);
+      if (gt || muscle) rib(a, 0);
+      else {
+        rib(a, -1);
+        rib(a, 1);
+      }
     }
+    hub(smoked, 0.122, 0.069, 0.038);
+    hub(chrome, 0.144, 0.059, 0.009);
+    hub(seal, 0.149, 0.032, 0.011);
+    hub(chrome, 0.156, 0.019, 0.005, 6);
     for (let i = 0; i < 5; i++) {
-      const a = (2 * Math.PI * i) / 5;
-      mesh(
-        rim,
-        new T.CylinderGeometry(0.009, 0.009, 0.018, 6),
-        seal,
-        side * 0.179,
-        0.043 * Math.cos(a),
-        0.043 * Math.sin(a),
-      ).rotation.z = Math.PI / 2;
+      const a = (i * 2 * Math.PI) / 5;
+      for (const [m, r, x] of [
+        [seal, 0.011, 0.149],
+        [chrome, 0.006, 0.155],
+      ] as const)
+        mesh(
+          rim,
+          new T.CylinderGeometry(r, r, 0.009, 6),
+          m,
+          side * x,
+          0.045 * Math.cos(a),
+          0.045 * Math.sin(a),
+        ).rotation.z = Math.PI / 2;
     }
-    mesh(rim, new T.CylinderGeometry(0.064, 0.064, 0.055, 24), chrome, side * 0.147).rotation.z = Math.PI / 2;
     batch(rim);
+    // Only the tyre silhouette affects the contact shadow. Leave the
+    // sub-pixel drilled holes and the wheel nuts out of the depth pass.
+    for (const part of rim.children) part.castShadow = part instanceof T.Mesh && part.material === rubber;
     return { carrier, rim };
   });
   wheels.forEach((w, i) => {

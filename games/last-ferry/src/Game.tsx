@@ -106,6 +106,10 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       acc = 0;
     let reduced =
       read('still') === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : read('still') === '1';
+    // Honour the old reduced-motion choice on first use. Both settings
+    // are independent after that, including after a locale switch.
+    let blur = read('blur') === null ? !reduced : read('blur') === '1';
+    const graphics = find('graphics') as HTMLDialogElement;
     let muted = read('mute') === '1',
       lesson = 0;
     const record = () => [index, level, model].join('.');
@@ -114,13 +118,12 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       for (const [key, on] of [
         ['sound', !muted],
         ['motion', !reduced],
+        ['blur', blur],
       ] as const) {
         const node = find(key);
         node.setAttribute('aria-pressed', String(on));
-        node.title =
-          (key === 'sound' ? t('Звук', 'Sound') : t('Эффекты', 'Effects')) +
-          ' · ' +
-          (on ? t('вкл', 'on') : t('выкл', 'off'));
+        if (key !== 'sound') continue;
+        node.title = t('Звук', 'Sound') + ' · ' + (on ? t('вкл', 'on') : t('выкл', 'off'));
       }
     }
     function refresh() {
@@ -230,6 +233,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       show('result');
     }
     function key(e: KeyboardEvent) {
+      if (graphics.open) return;
       if (e.type === 'keyup') {
         held.delete(e.code);
         return;
@@ -295,9 +299,17 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
         save('mute', String(+muted));
         settings();
       },
+      graphics: () => graphics.showModal(),
+      done: () => graphics.close(),
+      blur: () => {
+        blur = !blur;
+        save('blur', String(+blur));
+        settings();
+      },
       motion: () => {
         reduced = !reduced;
         save('still', String(+reduced));
+        save('blur', String(+blur));
         settings();
       },
       lang: () => setEn(!en),
@@ -398,7 +410,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
           }
         }
         if (q.finish) {
-          scene.draw(r, dt, reduced);
+          scene.draw(r, dt, reduced, false, 0, blur);
           result();
         }
         for (const b of pads) {
@@ -487,7 +499,7 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
         sound.send(preview);
         if (!demo) sound.enable(false);
       }
-      if (page === 'home' || page === 'drive') scene.draw(r, dt, reduced, page === 'home', orbit);
+      if (page === 'home' || page === 'drive') scene.draw(r, dt, reduced, page === 'home', orbit, blur);
       raf = requestAnimationFrame(frame);
     }
     show('home');
@@ -598,11 +610,40 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
           <Icon id="sound" />
           <Icon id="silent" />
         </button>
-        <button className="zr-motion" data-act="motion" aria-label={t('Эффекты движения', 'Motion effects')}>
-          <Icon id="motion" />
+        <button
+          className="zr-options"
+          data-act="graphics"
+          aria-label={t('Графика', 'Graphics')}
+          title={t('Графика', 'Graphics')}
+          aria-haspopup="dialog"
+        >
+          <Icon id="options" />
+          <span>{t('Графика', 'Graphics')}</span>
         </button>
         <button data-act="lang">{en ? 'RU' : 'EN'}</button>
       </div>
+      <dialog className="zr-graphics" aria-label={t('Графика', 'Graphics')}>
+        <h2>{t('Графика', 'Graphics')}</h2>
+        <button className="zr-blur" data-act="blur">
+          <span>
+            {t('Размытие по краям', 'Motion blur')}
+            <small>{t('Чем выше скорость, тем сильнее эффект.', 'Stronger at higher speeds.')}</small>
+          </span>
+          <i aria-hidden="true" />
+        </button>
+        <button className="zr-motion" data-act="motion">
+          <span>
+            {t('Движение камеры', 'Camera motion')}
+            <small>
+              {t('Наклон в поворотах и отдаление на нитро.', 'Lean on turns and pull back on boost.')}
+            </small>
+          </span>
+          <i aria-hidden="true" />
+        </button>
+        <button className="zr-done" data-act="done">
+          {t('Готово', 'Done')}
+        </button>
+      </dialog>
       <div className="zr-drive">
         <div className="zr-tools">
           <button data-act="nav" title={t('Карта · M', 'Map · M')} aria-label={t('Карта', 'Map')}>

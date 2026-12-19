@@ -42,6 +42,43 @@ describe('engine and road acoustics', () => {
     expect(rms(b.r)).toBeGreaterThan(rms(b.l) * 1.12);
     expect(run(left).l.every((x, j) => x === a.l[j])).toBe(true);
   });
+  it('separates cornering scrub from locked tyres, outside load and water', () => {
+    const sample = (skid: number, lock: number, lateral: number, corner: number, wet = 0, speed = 0.58) => {
+      const state = { ...idle(0), speed, corner, left: wet, right: wet };
+      const neutral = run(state),
+        drift = run({ ...state, skid, lock, lateral });
+      const isolate = (a: Float32Array, b: Float32Array) => a.slice(6000).map((v, i) => v - b[i + 6000]);
+      const l = isolate(drift.l, neutral.l),
+        r = isolate(drift.r, neutral.r);
+      return { l, r, left: rms(l), right: rms(r) };
+    };
+    const turn = sample(0.46, 0, 0.21, 0.6);
+    const lock = sample(1, 0.98, 1, 0.9);
+    const opposite = sample(1, 0.98, 1, -0.9);
+    const wet = sample(1, 0.98, 1, 0.9, 1);
+    expect(turn.left).toBeGreaterThan(0.001);
+    expect(turn.left).toBeLessThan(0.014);
+    expect(lock.left).toBeGreaterThan(turn.left * 3);
+    expect(lock.left).toBeGreaterThan(lock.right * 1.25);
+    expect(opposite.right).toBeGreaterThan(opposite.left * 1.25);
+    expect(wet.left).toBeLessThan(lock.left * 0.5);
+    expect(sample(1, 1, 1, 1, 0, 0).left).toBe(0);
+    // Compare the residual with a pure tone, excluding the engine harmonics.
+    // A sustained whistle near the old 855 Hz line should fail this test.
+    for (let hz = 720; hz <= 1100; hz += 5) {
+      const w = (2 * Math.PI * hz) / 48000,
+        d = 2 * Math.cos(w);
+      let y = 0,
+        x = 0;
+      for (const value of turn.l) {
+        const next = value + d * y - x;
+        x = y;
+        y = next;
+      }
+      const fraction = (2 * (x * x + y * y - d * x * y)) / (turn.l.length * turn.left) ** 2;
+      expect(fraction).toBeLessThan(0.065);
+    }
+  });
   it('preserves a decaying, asymmetric tunnel tail after the source stops', () => {
     const state = idle(1);
     state.tunnel = 1;

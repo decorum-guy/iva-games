@@ -142,7 +142,7 @@ export function wheelExposure(model: number) {
       aperture,
       spin,
       count: { value: [8, 5, 12][model] },
-      width: { value: model === 1 ? 0.061 : 0.027 },
+      width: { value: [0.044, 0.062, 0.025][model] },
     },
     depthWrite: false,
     transparent: true,

@@ -22,16 +22,22 @@ export function shutter(scene: T.Scene, camera: T.PerspectiveCamera, sun: T.Vect
     }
     void main(){
       vec2 ray=v-vec2(.5,.67);
-      float edge=smoothstep(.23,.59,length(ray*vec2(1.,.63)));
-      vec2 stepUV=ray*edge*speed*.00335;
+      // Stretch the sharp core on narrow screens so the player car
+      // stays in focus. The instrument layer is drawn separately.
+      float aspect=resolution.x/resolution.y;
+      float radiusX=mix(.73,1.,smoothstep(.6,1.52,aspect));
+      float side=smoothstep(.18,.535,abs(ray.x)*radiusX);
+      float corner=smoothstep(.37,.84,length(ray*vec2(radiusX,.86)));
+      float edge=max(side,.73*corner);
+      vec2 stepUV=ray*edge*speed*.0055;
       vec2 pixel=1./resolution;
       vec3 c=texture2D(source,v).rgb;
       vec3 sum=c*2.;
-      for(int j=1;j<=3;j++){
-        sum+=texture2D(source,v+stepUV*float(j)).rgb;
-        sum+=texture2D(source,v-stepUV*float(j)).rgb;
+      for(int j=1;j<=5;j++){
+        sum+=texture2D(source,v+stepUV*(float(j)*.60)).rgb;
+        sum+=texture2D(source,v-stepUV*(float(j)*.60)).rgb;
       }
-      vec3 film=sum*.125;
+      vec3 film=sum/12.;
       vec3 halo=vec3(0.);
       vec3 neighbours=vec3(0.);
       vec2 d=vec2(.98,.19);
@@ -99,7 +105,7 @@ export function shutter(scene: T.Scene, camera: T.PerspectiveCamera, sun: T.Vect
   scene.add(quad);
   material.addEventListener('dispose', () => source.value.dispose());
   return (v: number) => {
-    speed.value = T.MathUtils.smoothstep(v, 9, 61);
+    speed.value = T.MathUtils.smoothstep(v, 7, 81);
     quad.visible = v >= 0;
   };
 }

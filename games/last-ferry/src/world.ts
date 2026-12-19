@@ -2,9 +2,10 @@ import { kiosk, pierWalk } from './promenade';
 import { coastline } from './capes';
 import { ridges } from './atmosphere';
 import * as T from 'three';
+import { harbour, roofForm } from './quay';
 import { glazing } from './glazing';
 import { outcrop, shale } from './bedrock';
-import { foliage, growTrees } from './grove';
+import { foliage, growTrees, highland } from './grove';
 import { angle, at, city, HALF, offset, tunnel, type Sample } from './roads';
 
 // Bake small repeatable textures once. Alpha-tested sprays keep a broken
@@ -183,7 +184,7 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
     glow = false,
     section?: number[],
   ) {
-    const cell = g === leaf || g === trunk || g === rock ? 96 : 185;
+    const cell = g === leaf || g === trunk || g === rock || g === tuft || g === spray ? 96 : 185;
     const id = [g.id, !!section, glow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join();
     let batch = batches.get(id);
     if (!batch) batches.set(id, (batch = { g, glow, items: [], sections: [] }));
@@ -220,6 +221,7 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
       covered > 0 ? [x, y, p.u, covered] : undefined,
     );
   }
+  const { needles, straw, spray, tuft, fir, verge } = highland(dummy, put, trunk);
   const tree = growTrees(dummy, put, trunk, leaf);
   // Randomised bedding and broken scree stop at the shoulder. Avoid placing
   // vegetation or rock inside a junction shared with another route.
@@ -259,8 +261,13 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
       dummy.rotation.set(-rand(), yaw, rand() - 0.5, 'YXZ');
       put(leaf, tone, new T.Vector3(d.x, p.y + 0.12 + scale * 0.32, -d.z), scale * 1.26, scale, scale * 0.68);
     }
-    if (i % 2 === 1 && rand() < 0.77) tree(p, k * (10.78 + rand() * 1.56), true);
-    if (i % 4 === 1) tree(p, k * (16 + rand() * 3.2), true);
+    verge(p, k);
+    if (i % 2 === 1 && rand() < 0.77) {
+      const x = k * (10.78 + rand() * 1.56);
+      if (Math.cos(p.s * 0.036 + k) + Math.sin(i * 1.69) > 0.2) fir(p, x);
+      else tree(p, x, true);
+    }
+    if (i % 4 === 1) fir(p, k * (16 + rand() * 3.2));
   }
   const hills = new T.Group();
   for (let layer = 0; layer < 3; layer++) {
@@ -341,10 +348,19 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
   coastline(scene, field);
   // The western breakwater is visible from the promenade and the old town.
   const pier = at(city.roads.AB, 0);
+  const roof = roofForm(),
+    distantLeaf = leaf.clone();
+  const house = harbour(block, roof, pane, distantLeaf);
   for (let i = -26; i < 21; i++) {
     const base = offset(pier, i * 20, -297 + Math.sin(i * 0.24) * 28) as Sample;
     const h = 13 + rand() * 31 + (i % 7 === 0 ? 27 : 0);
     block(base, 0, -5, 34, 5, 24, 0x56514a);
+    if ((i >= -16 && i <= 15) || i === 9 || Math.abs(i) % 10 <= 6 || i % 4 === 0) {
+      house(base, i);
+      // Keep the seed of the rest of the city independent of these frontages.
+      for (let j = 0; j < h - 5; j += 3.4) for (let k = 0; k < 5; k++) rand();
+      continue;
+    }
     const c = [0x9c8376, 0x9f9487, 0x796d65, 0xb4a493][Math.abs(i) % 4];
     block(base, 0, h / 2 - 4, 20, h, 17, c);
     block(base, 0, h - 4, 21, 0.84, 18, 0x514a47);
@@ -723,7 +739,28 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
             }
             block(p, k * (line + 8), h / 2 - 3, 16, h + 6, 20, render);
             block(p, k * (line + 8), h + 0.18, 16.93, 0.42, 20.7, 0x6f635a);
-            block(p, k * (line + 8), h + 1, 10, 2.4, 12, 0x877267);
+            if (i % 24 === 0 || id === 'FG') {
+              block(
+                p,
+                k * (line + 8),
+                h + 2.18,
+                17.42,
+                3.98,
+                21.05,
+                i % 18 ? 0x924e39 : 0x68423a,
+                0,
+                false,
+                0,
+                roof,
+              );
+              block(p, k * (line + 8), h + 4.12, 0.51, 0.38, 16.3, 0x71412e);
+              for (const dz of [-6.4, 0, 6.4]) {
+                const attic = offset(p, dz) as Sample;
+                block(attic, k * (line + 3), h + 1.39, 4, 2.1, 2.41, render);
+                block(attic, k * (line + 0.95), h + 1.37, 0.27, 1.52, 1.71, 0x324350, 0, false, 0, pane);
+                block(attic, k * (line + 2.76), h + 2.56, 4.27, 0.28, 2.94, 0x4d4641);
+              }
+            } else block(p, k * (line + 8), h + 1, 10, 2.4, 12, 0x877267);
             for (const d of [-6, 3.3])
               block(offset(p, d) as Sample, k * (line + 6), h + 1.1, 1, 3.7, 1.3, 0x74554a);
             for (const sign of [-1, 1]) {
@@ -842,7 +879,38 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
                   for (const d of [-1.78, 0, 1.78])
                     block(offset(bay, d) as Sample, (line - 1.84) * k, y - 0.44, 0.072, 0.5, 0.082, 0x363b3d);
                   block(bay, (line - 1.86) * k, y - 0.17, 0.13, 0.086, 3.81, 0xbcb4a1);
-                  if (rand() < 0.42) block(bay, (line - 1.93) * k, y - 0.47, 0.31, 0.42, 1.72, 0x604935);
+                  if (rand() < 0.42) {
+                    block(bay, (line - 1.93) * k, y - 0.47, 0.41, 0.42, 1.72, 0x8e4f35);
+                    for (let n = -1; n <= 1; n++) {
+                      const stem = offset(bay, n * 0.48) as Sample;
+                      block(
+                        stem,
+                        (line - 2.04) * k,
+                        y - 0.16,
+                        0.86,
+                        0.54,
+                        0.79,
+                        0x62743a,
+                        f + j + n * 1.46,
+                        false,
+                        j,
+                        leaf,
+                      );
+                      block(
+                        stem,
+                        (line - 2.14) * k,
+                        y - 0.27,
+                        0.34,
+                        0.86,
+                        0.73,
+                        f % 2 ? 0x5e7334 : 0x737d38,
+                        n * 0.26,
+                        false,
+                        0.37 * n,
+                        leaf,
+                      );
+                    }
+                  }
                 } else
                   for (const d of [-1.38, 1.38])
                     block(offset(bay, d) as Sample, k * (line - 0.32), y, 0.28, 2.19, 0.43, awning);
@@ -865,15 +933,19 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
         ? lining
         : glow
           ? lit
-          : g === pane
-            ? glass
-            : g === leaf
-              ? leaves
-              : g === rock
-                ? stone
-                : g === trunk
-                  ? bark
-                  : solid,
+          : g === spray
+            ? needles
+            : g === tuft
+              ? straw
+              : g === pane
+                ? glass
+                : g === leaf || g === distantLeaf
+                  ? leaves
+                  : g === rock
+                    ? stone
+                    : g === trunk
+                      ? bark
+                      : solid,
       items.length / 17,
     );
     const tint = new T.Color();
@@ -891,7 +963,14 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
     hills.position.set(x * 0.964 + 48, y * 0.25, -z * 0.964 + 18);
     for (const m of cells) {
       const b = m.boundingSphere!;
-      const reach = m.geometry === leaf || m.geometry === trunk ? 235 : m.geometry === rock ? 300 : range;
+      const reach =
+        m.geometry === tuft
+          ? 88
+          : m.geometry === spray || m.geometry === leaf || m.geometry === trunk
+            ? 235
+            : m.geometry === rock
+              ? 300
+              : range;
       m.visible = Math.hypot(x - b.center.x, z + b.center.z) < reach + b.radius;
     }
   }
