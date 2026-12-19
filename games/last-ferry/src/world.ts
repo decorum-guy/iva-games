@@ -206,31 +206,48 @@ export function world(scene: T.Scene, field: T.Texture) {
     const count = 1536;
     for (let i = 0; i <= count; i++) {
       const phi = (2 * Math.PI * i) / count;
+      // A periodic height field keeps the horizon closed. Offset each
+      // catchment as it descends, so the ridges fork instead of repeating.
+      const hash = (n: number) => {
+        let v = Math.imul(n + 211 * layer + 703, 0x45d9f3b);
+        v = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
+        return (v >>> 0) / 2147483648 - 1;
+      };
+      const noise = (u: number, cells: number) => {
+        const a = u * cells;
+        const left = Math.floor(a);
+        const f = a - left;
+        const x = (left + cells) % cells;
+        const y = (x + 1) % cells;
+        const weight = f * (0.46 + 0.54 * f * (3 - 2 * f));
+        return hash(x + cells) * (1 - weight) + hash(y + cells) * weight;
+      };
+      const u = i / count;
+      const arc = u + 0.013 * noise(u, 13) + 0.002 * noise(u, 37);
       const ridge =
-        59 +
-        layer * 59 +
-        Math.sin(5 * phi + layer * 1.7) * (16 + layer * 16) +
-        Math.cos(14 * phi + layer) * 17 +
-        Math.sin(phi * 37) * 6 +
-        Math.sin(phi * 71) * 3;
+        63 +
+        layer * 54 +
+        (22 + layer * 16) * noise(arc, 11) +
+        24 * noise(arc, 29) +
+        14 * noise(u, 63) +
+        7 * noise(u, 151) +
+        4.8 * noise(u, 337) +
+        1.85 * noise(u, 713);
       for (let j = 0; j <= 10; j++) {
-        const t = j / 10,
-          a = phi + 0.043 * (1 - t) * Math.sin(7 * phi);
+        const t = j / 10;
+        const a = phi + 0.019 * (1 - t) * Math.sin(7 * phi + layer);
+        const valley = arc + (1 - t) * (0.013 * noise(u, 21) + 0.0065 * noise(u, 46));
         const fold =
-          Math.cos(32 * phi + layer + 0.8 * t) +
-          0.52 * Math.sin(77 * phi + 5 * t) +
-          0.31 * Math.sin(141 * phi + t) +
-          0.19 * Math.sin(191 * phi - t * 9 + Math.sin(phi * 17) * 4);
-        const r = 537 + layer * 147 + 186 * t + fold * 17;
-        const y =
-          -21 +
-          t *
-            (ridge + fold * 6 + Math.sin(151 * phi + layer * 7) * 1.69 + Math.cos(312 * phi + layer) * 1.07) +
-          1.98 * Math.sin(267 * phi + t * 9 + layer * 4);
+          1.05 * noise(valley, 41) +
+          0.55 * noise(valley + 0.003 * t, 87) +
+          0.29 * noise(valley - 0.004 * t, 179) +
+          0.16 * noise(u + 0.011 * t, 337);
+        const r = 537 + layer * 147 + 186 * t + fold * 26;
+        const y = -21 + t * (ridge + fold * 9) + 3.2 * noise(valley + 0.013 * t, 193);
         verts.push(r * Math.cos(a), y, r * Math.sin(a));
         const color = new T.Color([0x435949, 0x51616c, 0x807c78][layer]);
         if (t > 0.63 + 0.09 * fold) color.lerp(new T.Color(0xb3aea0), layer === 2 ? 0.74 : 0.26);
-        color.multiplyScalar(0.8 + 0.16 * fold + 0.18 * t);
+        color.multiplyScalar(0.71 + 0.24 * fold + 0.19 * t);
         colors.push(color.r, color.g, color.b);
         const v = i * 11 + j;
         if (i && j) idx.push(v - 12, v - 1, v, v - 12, v, v - 11);
@@ -243,7 +260,7 @@ export function world(scene: T.Scene, field: T.Texture) {
     geo.computeVertexNormals();
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.mist = { value: 0.069 + 0.109 * layer };
+      shader.uniforms.mist = { value: 0.045 + 0.106 * layer };
       shader.uniforms.field = { value: field };
       shader.vertexShader =
         'varying vec3 slope;\n' +
@@ -519,6 +536,53 @@ export function world(scene: T.Scene, field: T.Texture) {
             const render = [0xcdb795, 0x9b6850, 0xdecbaa, 0x968982, 0x728585][Math.floor(rand() * 5)];
             const awning = [0x763c2b, 0x3e5548, 0xbd894a][Math.floor(rand() * 3)];
             const line = 20 + rand() * 2.4;
+            // On the channel side the block extends past the pavement.
+            // Carry the exposed flanks down to the tide line and give the
+            // end shops a terrace, with salt marks and recessed moorings.
+            if (id === 'GA' && k < 0) {
+              const foot = -(line + 8.44);
+              block(p, foot, -p.y * 0.5 - 1, 21.1, p.y + 1.79, 24.7, 0x645d50);
+              block(p, foot, -0.165, 21.6, 0.33, 24.91, 0xafa08a);
+              block(p, foot, -p.y + 0.12, 21.31, 1.53, 24.78, 0x343b35);
+              for (const sign of [-1, 1]) {
+                const front = offset(p, sign * 12.43) as Sample;
+                const fence = offset(p, sign * 12.11) as Sample;
+                block(front, foot, -0.39, 21.34, 0.16, 0.29, 0x6a5541);
+                block(front, foot, -p.y + 1.48, 21.15, 0.22, 0.38, 0x7d7866);
+                for (let j = -5; j <= 5; j++) {
+                  const x = foot + j * 1.94;
+                  block(fence, x, 0.49, 0.075, 1.05, 0.092, 0x2a343a);
+                  if (j % 2 === 0) {
+                    block(front, x, -p.y * 0.5 - 0.17, 0.48, p.y - 0.33, 0.62, 0x756451);
+                    block(front, x, -p.y + 0.27, 0.55, 1.64, 0.72, 0x414137);
+                  }
+                  if (j === 3 || j === -3) {
+                    block(front, x, -p.y * 0.55, 1.17, 0.82, 0.22, 0x272728);
+                    for (let bar = -2; bar < 3; bar++)
+                      block(front, x + bar * 0.22, -p.y * 0.55, 0.061, 0.85, 0.32, steel);
+                  }
+                }
+                for (const y of [0.34, 0.68, 1.02]) block(fence, foot, y, 19.5, 0.067, 0.078, steel);
+                const deck = offset(p, sign * 11.41) as Sample;
+                for (const d of [-5.81, 0, 5.81]) {
+                  block(deck, foot + d, 0.21, 2.4, 0.51, 0.89, 0x76513b);
+                  for (let j = -1; j < 2; j++)
+                    block(
+                      deck,
+                      foot + d + j * 0.71,
+                      0.69,
+                      1.64,
+                      0.97,
+                      0.8,
+                      0x687533,
+                      j * 0.31,
+                      false,
+                      0,
+                      leaf,
+                    );
+                }
+              }
+            }
             block(p, k * (line + 8), h / 2 - 3, 16, h + 6, 20, render);
             block(p, k * (line + 8), h + 0.18, 16.93, 0.42, 20.7, 0x6f635a);
             block(p, k * (line + 8), h + 1, 10, 2.4, 12, 0x877267);
@@ -530,11 +594,34 @@ export function world(scene: T.Scene, field: T.Texture) {
                 block(side, k * (line + 8), 1.49, 14.29, 2.46, 0.24, 0x435563, 0, false, 0, pane);
                 block(side, k * (line + 8), 2.91, 15.76, 0.24, 1.04, 0xb2997a);
                 block(side, k * (line + 8), 0.14, 15.76, 0.32, 0.79, 0x605646);
+                const fascia = offset(side, sign * 0.91) as Sample;
+                block(fascia, k * (line + 8), 2.95, 15.1, 0.145, 1.66, awning, 0, false, -sign * 0.12);
+                block(offset(side, sign * 1.72) as Sample, k * (line + 8), 2.78, 15.1, 0.26, 0.09, awning);
+                for (let j = -2; j < 3; j++) {
+                  const x = k * (line + 8 + j * 2.76);
+                  block(side, x, 1.46, 0.082, 2.5, 0.45, steel);
+                  block(side, x, 2.31, 2.42, 0.09, 0.43, steel);
+                }
               }
               for (let f = 1; f <= floors; f++) {
                 const y = 1.57 + f * 3.23;
                 block(side, k * (line + 8), y, 13.8, 1.87, 0.27, 0x324250, 0, false, 0, pane);
                 block(side, k * (line + 8), y - 1, 14.3, 0.14, 0.59, 0xbda68c);
+                if (id === 'GA') {
+                  const frame = offset(side, sign * 0.17) as Sample;
+                  block(frame, k * (line + 8), y + 0.49, 14.06, 0.067, 0.098, 0x433e38);
+                  for (let j = -2; j <= 2; j++) {
+                    const x = k * (line + 8 + j * 2.76);
+                    block(frame, x, y, 0.073, 1.94, 0.09, 0x493f3b);
+                    if ((j + f + i) % 3 !== 0) continue;
+                    const sill = offset(side, sign * 0.49) as Sample;
+                    const rail = offset(side, sign * 0.97) as Sample;
+                    block(sill, x, y - 0.98, 2.93, 0.19, 1.14, 0xb7a58a);
+                    block(rail, x, y - 0.19, 2.75, 0.074, 0.078, steel);
+                    block(rail, x, y - 0.61, 2.75, 0.064, 0.061, steel);
+                    for (const d of [-1.25, 0, 1.25]) block(rail, x + d, y - 0.58, 0.052, 0.83, 0.08, steel);
+                  }
+                }
               }
               for (let j = 0; j <= 5; j++)
                 block(side, k * (line + 1.1 + 2.76 * j), h / 2, 0.74, h, 0.54, render);
