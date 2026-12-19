@@ -53,47 +53,75 @@ export function coupe(
   const paint = new T.MeshPhysicalMaterial({
       color,
       metalness: 0.57,
-      roughness: 0.245,
+      roughness: 0.286,
       clearcoat: 1,
-      clearcoatRoughness: 0.13,
+      clearcoatRoughness: 0.19,
       side: T.DoubleSide,
     }),
-    seal = mat(0x11141b),
-    rubber = mat(0x17191c, 0.02, 0.89),
-    chrome = mat(0xc2c9ce, 0.86, 0.2);
+    seal = mat(0x1b1f27),
+    rubber = mat(0x282a30, 0.02, 0.89),
+    chrome = mat(0xafb7b9, 0.79, 0.29);
   const exhaustMetal = chrome.clone();
-  const glass = mat(0x182332, 0.3, 0.12);
+  const glass = mat(0x152934, 0.16, 0.174);
   glass.transparent = true;
-  glass.opacity = 0.52;
+  glass.opacity = 0.46;
   glass.depthWrite = false;
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
   for (const [m, weight, blur] of [
-    [paint, 0.188, 1.21],
-    [chrome, 0.66, 1.45],
+    [paint, 0.122, 0.57],
+    [chrome, 0.56, 1.42],
     [exhaustMetal, 0.48, 1.71],
-    [glass, 0.256, 1.07],
+    [glass, 0.191, 0.31],
   ] as const) {
     m.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 panel;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n panel=position;');
       shader.uniforms.localSky = { value: environment };
       shader.uniforms.strength = { value: weight };
       shader.uniforms.cone = { value: blur };
       shader.fragmentShader =
-        'uniform samplerCube localSky;uniform float strength,cone;\n' +
+        'uniform mat4 modelMatrix;varying vec3 panel;uniform samplerCube localSky;uniform float strength,cone;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
      vec3 dir=normalize(vViewPosition);
      vec3 reflected=inverseTransformDirection(reflect(-dir,normal),viewMatrix);
-     vec3 envLight=textureLod(localSky,reflected,cone).rgb;
+     // Correct reflections for the distance from the centre of the car.
+     vec3 radius=mat3(modelMatrix)*panel;
+     vec3 ray=normalize(reflected+radius*mix(.074,.23,smoothstep(.12,.65,-reflected.y)));
+     float footprint=length(fwidth(ray))*48.;
+     float level=max(cone,log2(max(1.,footprint)));
+     vec3 envLight=textureLod(localSky,ray,level).rgb;
+     envLight/=1.+.54*envLight;
+     float waviness=sin(panel.x*63.+sin(panel.z*94.))*sin(panel.y*52.+panel.z*75.);
+     float wear=1.-smoothstep(.09,.64,panel.y);
      float grazing=pow(1.-clamp(dot(dir,normal),0.,1.),4.);
-     float coat=strength+(1.-strength)*grazing*.84;
+     vec3 diffuseSky=textureLod(localSky,inverseTransformDirection(normal,viewMatrix),4.1).rgb;
+     outgoingLight+=diffuseColor.rgb*diffuseSky*.23;
+     float coat=(strength+(1.-strength)*grazing*.91)*(1.-.23*wear+.022*waviness);
      outgoingLight=outgoingLight*(1.-coat*.58)+envLight*coat;
+     // Thin embedded rear demister, attenuated by the pixel footprint.
+     ${
+       m === glass
+         ? `
+       float filaments=panel.z*8.;
+       float aa=max(fwidth(filaments),.011);
+       float line=1.-smoothstep(.0,aa,abs(fract(filaments)-.5));
+       float rear=smoothstep(.72,.84,panel.z)*(1.-smoothstep(.49,.6,abs(panel.x)));
+       outgoingLight*=1.-line*rear*min(.22,.008/aa);
+       diffuseColor.a+=.31*grazing;
+     `
+         : ''
+     }
      #include <opaque_fragment>`,
         );
     };
   }
 
+  // WebGL program caching also needs to distinguish the glass code path.
+  glass.customProgramCacheKey = () => 'demister';
   const light = (color: number) => new T.MeshBasicMaterial({ color });
   const stop = light(0xff381c),
     led = light(0xffb47a),
@@ -144,7 +172,7 @@ export function coupe(
   const line = (steps: number, fn: (t: number) => number[]) =>
     Array.from({ length: steps + 1 }, (_, i) => fn(i / steps));
   const rounded = (v: number) => Math.exp(-v * v);
-  const shell = mat(0x14171c, 0.06, 0.56),
+  const shell = mat(0x242730, 0.06, 0.56),
     lens = mat(0x640808, 0.27, 0.16),
     smoked = mat(0x303741, 0.38, 0.24);
   const lip = muscle ? 0.985 : gt ? 0.851 : 0.906;
@@ -361,14 +389,14 @@ export function coupe(
           const r = u > 0.7 ? 0.104 : 0.083;
           for (const [m, radius, depth, thick] of [
             [seal, r, 0.0, 0.023],
-            [chrome, r, 0.011, 0.008],
+            [chrome, r, 0.011, 0.01],
             [lens, r * 0.74, 0.021, 0.028],
             [stop, r * 0.77, 0.039, 0.012],
-            [led, r * 0.64, 0.042, 0.005],
+            [led, r * 0.64, 0.042, 0.006],
           ] as const) {
             mesh(
               body,
-              new T.TorusGeometry(radius, thick, 8, 36),
+              new T.TorusGeometry(radius, thick, 10, 48),
               m,
               x + depth * Math.sin(axis),
               y,
@@ -443,13 +471,6 @@ export function coupe(
       seal,
       line(24, (u) => edging(t, 2 * u - 1)),
       0.012,
-    );
-  for (let i = 1; i <= 6; i++)
-    strip(
-      body,
-      seal,
-      line(15, (u) => edging(0.773 + i * 0.031, (2 * u - 1) * 0.92)),
-      0.00085,
     );
   // Dark parcel shelf and stitched bolsters behind the tinted rear glass.
   box(
@@ -547,7 +568,7 @@ export function coupe(
         const z = roof[0][0] + t * (roof[5][0] - roof[0][0]);
         return [sign * waist(z) * 0.864, height(z, 0.864), z];
       }),
-      0.008,
+      0.011,
     );
     const seam = (z: number, t: number) => {
       const [x, y, d] = sideAt(z, t, sign);
@@ -845,9 +866,9 @@ export function coupe(
       });
       body.position.y = levels.reduce((a, b) => a + b, 0) / 4;
       body.rotation.x =
-        Math.atan((levels[0] + levels[1] - levels[2] - levels[3]) / (2 * spec.base)) + q.pitch * 0.61;
+        Math.atan((levels[0] + levels[1] - levels[2] - levels[3]) / (2 * spec.base)) + q.pitch * 0.673;
       body.rotation.z =
-        Math.atan((levels[1] + levels[3] - levels[0] - levels[2]) / (1.632 * spec.width)) + q.roll * 0.55;
+        Math.atan((levels[1] + levels[3] - levels[0] - levels[2]) / (1.632 * spec.width)) + q.roll * 0.625;
       return hot;
     },
   };
