@@ -38,8 +38,8 @@ it('keeps bids private, transfers one share, and settles two teams on reconnect'
     expect((await server.viewForPlayer(id, 'B')).state.sites[12].shares).toEqual([3, 1, 0, 0]);
     server.advanceTicks(END);
     const scores = (await server.status(id)).outcome!.scores;
-    expect(scores[0]).toBe(scores[2]);
-    expect(scores[1]).toBe(scores[3]);
+    expect(scores.p0).toBe(scores.p2);
+    expect(scores.p1).toBe(scores.p3);
   } finally {
     server.close();
   }

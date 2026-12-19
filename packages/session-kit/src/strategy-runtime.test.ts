@@ -55,10 +55,31 @@ describe('Simultaneous strategy sessions', () => {
       expect((await r.liveSnapshot(id, 'a', 'new')).view.state.scores).toEqual([1]);
       expect((await r.viewForPlayer(id, 'b')).state.scores).toEqual([0]);
       r.advanceTicks(13);
-      expect(await r.status(id)).toEqual({ finished: true, outcome: { scores: [1, 0, 0, 0] } });
+      expect(await r.status(id)).toEqual({
+        finished: true,
+        outcome: { scores: { p0: 1, p1: 0 }, winnerParticipantIds: ['p0'] },
+      });
       r.liveInput(id, 'a', { ...input, seq: 6 });
       r.liveDisconnect(id, 'a', 'new');
       expect((await r.viewForPlayer(id, 'a')).state.scores).toEqual([1]);
+    } finally {
+      r.close();
+    }
+  });
+  it('credits the right archived member after a middle seat is vacated', async () => {
+    const r = runtime();
+    try {
+      const match = start();
+      match.participants[1].seatIndex = 2;
+      match.participants[1].participantId = 'remaining-guest';
+      const { matchId: id } = await r.createMatch(match);
+      await r.liveConnect(id, 'b', 'guest');
+      r.liveInput(id, 'b', { epoch: 'guest', seq: 0, payload: 1 });
+      r.advanceTicks(12);
+      expect((await r.status(id)).outcome).toEqual({
+        scores: { p0: 0, 'remaining-guest': 1 },
+        winnerParticipantIds: ['remaining-guest'],
+      });
     } finally {
       r.close();
     }

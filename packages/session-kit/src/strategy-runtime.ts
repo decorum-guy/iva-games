@@ -23,7 +23,7 @@ interface Rules<S, C> {
   totals(state: S): number[];
 }
 type Control = { epoch: string; seq: number };
-type Saved<S> = { state: S; players: (string | null)[] };
+type Saved<S> = { state: S; players: (string | null)[]; participantIds: string[] };
 type Match<S> = { saved: Saved<S>; controls: Map<number, Control>; failed?: boolean };
 
 function invalid(): never {
@@ -116,6 +116,7 @@ export class StrategyRuntime<S extends { tick: number }, C> implements RealtimeG
     const { rulesVersion, contentVersion } = this.registration();
     const { mode } = normalizeSettings(input.settings);
     const players = input.participants.map((p) => p.playerId);
+    const participantIds = input.participants.map((p) => p.participantId);
     const humans = players.filter(Boolean);
     if (
       !input.roomId ||
@@ -125,6 +126,8 @@ export class StrategyRuntime<S extends { tick: number }, C> implements RealtimeG
       players.length < 2 ||
       players.length > 6 ||
       !humans.length ||
+      participantIds.some((id) => !id) ||
+      new Set(participantIds).size !== players.length ||
       new Set(humans).size !== humans.length
     )
       invalid();
@@ -157,7 +160,7 @@ export class StrategyRuntime<S extends { tick: number }, C> implements RealtimeG
         roster.push({ name: ['Nova', 'Lyra', 'Vega'][i], bot: 'normal' });
     }
     const matchId = randomUUID();
-    const saved = { players, state: this.rules.create(randomInt(2 ** 32), roster, mode) };
+    const saved = { players, participantIds, state: this.rules.create(randomInt(2 ** 32), roster, mode) };
     this.db
       .prepare(
         "INSERT INTO strategy_rounds(game,id,room,command,fingerprint,body,status) VALUES(?,?,?,?,?,?,'live')",
@@ -212,10 +215,14 @@ export class StrategyRuntime<S extends { tick: number }, C> implements RealtimeG
     if (closed) this.matches.delete(closed.id);
   }
   async status(id: string) {
-    const { state } = this.get(id).saved;
-    return state.tick >= this.rules.END
-      ? { finished: true, outcome: { scores: this.rules.totals(state) } }
-      : { finished: false };
+    const { state, participantIds } = this.get(id).saved;
+    if (state.tick < this.rules.END) return { finished: false };
+    // Empty lobby seats are skipped by the engine. Auto-filled opponents only exist in the match.
+    const totals = this.rules.totals(state);
+    const highest = Math.max(...totals);
+    const scores = Object.fromEntries(participantIds.map((participant, i) => [participant, totals[i]]));
+    const winnerParticipantIds = participantIds.filter((_, i) => totals[i] === highest);
+    return { finished: true, outcome: { scores, winnerParticipantIds } };
   }
   private seat(m: Match<S>, player: string) {
     const index = m.saved.players.indexOf(player);

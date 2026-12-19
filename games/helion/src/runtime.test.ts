@@ -46,7 +46,7 @@ it('keeps energy bids private and handles one sale per offer over a full orbit s
       stock: 5,
     });
     server.advanceTicks(END);
-    expect((await server.status(id)).outcome?.scores).toHaveLength(3);
+    expect(Object.keys((await server.status(id)).outcome!.scores)).toEqual(['p0', 'p1', 'p2']);
   } finally {
     server.close();
   }
