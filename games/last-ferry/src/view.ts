@@ -26,11 +26,16 @@ export function view(canvas:HTMLCanvasElement){
  const probe=new T.CubeCamera(.35,1400,env)
  scene.environment=env.texture
  scene.environmentIntensity=1.06
- // Short strips are deposited at the actual rear contact patches, not parented to the car.
+ // Join successive rear contact patches in world space, including during a slide.
  const rubber=new T.MeshBasicMaterial({color:0x16202a,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
- const tracks=new T.InstancedMesh(new T.PlaneGeometry(.209,1),rubber,120)
- tracks.frustumCulled=false;tracks.count=0;scene.add(tracks)
- const stamp=new T.Object3D()
+ const stripe=new T.BufferGeometry()
+ const marks=new T.BufferAttribute(new Float32Array(120*6*3),3)
+ stripe.setAttribute('position',marks)
+ stripe.setDrawRange(0,0)
+ const tracks=new T.Mesh(stripe,rubber)
+ tracks.frustumCulled=false;scene.add(tracks)
+ const previous=[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]
+ const contact=new T.Vector3()
  let previousS=-10,trackIndex=0
  const drops=new Float32Array(3*160),birth=new Float32Array(160).fill(-10)
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(drops,3))
@@ -74,21 +79,27 @@ export function view(canvas:HTMLCanvasElement){
  fill.intensity=(art?1.54:1.72)-.52*tunnel(q.s)
  land.clock.value+=dt
  land.car.value.set(p.x,p.z,Math.cos(a+q.yaw),Math.sin(a+q.yaw))
- if(!q.t){birth.fill(-10);tracks.count=0;trackIndex=0;previousS=-10}
+ if(!q.t){birth.fill(-10);stripe.setDrawRange(0,0);trackIndex=0;previousS=-10}
  if(dt>0&&q.s-previousS>.38){
-   const length=clamp(q.s-previousS,.38,1.35)
    for(let j=2;j<4;j++){
      const w=wheel(q.s,q.x,q.yaw,axles[j])
-     const base=point(w.s-length/2,w.x)
-     stamp.position.set(base.x,base.y+.017,base.z)
-     stamp.rotation.set(-Math.PI/2,-frame(w.s).yaw-q.yaw,0,'YXZ')
-     stamp.scale.set(w.wet>.15?1:0,length+.024,1)
-     stamp.updateMatrix()
-     tracks.setMatrixAt(trackIndex,stamp.matrix)
+     const offset=(j-2)*2
+     const first=trackIndex*6
+     for(const side of [0,1]){
+       const old=previous[offset+side]
+       const d=side?.104:-.104
+       contact.copy(point(w.s-d*Math.sin(q.yaw),w.x+d*Math.cos(q.yaw),.015))
+       if(w.wet<.15||q.s-previousS>2)old.copy(contact)
+       marks.setXYZ(first+side,old.x,old.y,old.z)
+       marks.setXYZ(first+2+side,contact.x,contact.y,contact.z)
+       old.copy(contact)
+     }
+     marks.copyAt(first+4,marks,first+2)
+     marks.copyAt(first+5,marks,first+1)
+     stripe.setDrawRange(0,Math.max(stripe.drawRange.count,first+6))
      trackIndex=(trackIndex+1)%120
-     tracks.count=Math.min(120,tracks.count+1)
    }
-   tracks.instanceMatrix.needsUpdate=true
+   marks.needsUpdate=true
    previousS=q.s
  }
  for(let j=0;j<4;j++)if(dt>0&&q.wet[j]>.15&&q.v>3&&!q.result){
