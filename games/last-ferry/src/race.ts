@@ -62,7 +62,17 @@ export const specs = [
   },
 ];
 export const drivers = ['', 'Mira', 'Yan', 'Lio', 'Vera', 'Nox', 'Ada'];
-export type Input = { gas: boolean; brake: boolean; turn: number; nitro: boolean };
+export const bottle = 2.45;
+export type Tap = 'boost' | 'down' | 'up';
+export type Input = {
+  gas: boolean;
+  brake: boolean;
+  turn: number;
+  handbrake?: boolean;
+  nitro: boolean;
+  // A discrete command survives even a complete press and release between frames.
+  tap?: Tap;
+};
 export const idle: Input = { gas: false, brake: false, turn: 0, nitro: false };
 export type Mode = 'race' | 'free' | 'lesson';
 export const car = (id: number, model: number, p: Sample) => ({
@@ -77,6 +87,15 @@ export const car = (id: number, model: number, p: Sample) => ({
   slip: 0,
   side: 0,
   spin: 0,
+  rearSpin: 0,
+  lock: 0,
+  handbrake: false,
+  gearHold: 0,
+  engineDrag: 0,
+  blip: 0,
+  pending: 0,
+  notice: '' as '' | 'empty' | 'lower' | 'higher' | 'first' | 'last' | 'braking' | 'off',
+  noticeTime: 0,
   pitch: 0,
   roll: 0,
   load: 0,
@@ -90,6 +109,7 @@ export const car = (id: number, model: number, p: Sample) => ({
   rub: 0,
   charge: 1,
   boost: 0,
+  reserve: 0,
   used: 0,
   latch: false,
   gate: 0,
@@ -174,6 +194,7 @@ export function recover(r: Race, c: Car) {
     gate: r.mode === 'free' ? 0 : r.gates.filter((v) => v.s < s).length,
     hits: c.hits,
     charge: c.charge,
+    reserve: c.boost || c.reserve,
     used: c.used,
     latch: c.latch,
     ghost: 1.4,
@@ -188,43 +209,131 @@ export function wheel(c: Car, i: number) {
     p = city.nearest(v);
   return { ...v, y: p.hit.y, wet: water(p.hit, p.d), l, d };
 }
+// A valve can be closed mid-bottle. Opening it again always uses that
+// bottle first. Store seconds rather than rescaling a charge on each tap.
+export const inventory = (c: Car) => c.charge + Number(!!(c.boost || c.reserve));
+function notify(c: Car, name: Car['notice']) {
+  c.notice = name;
+  c.noticeTime = 0.94;
+}
+function valve(c: Car, i: Input) {
+  const toggle = i.tap === 'boost' || (i.nitro && !c.latch);
+  c.latch = i.nitro;
+  if (c.boost && (toggle || c.brake || (i.tap === 'down' && !i.gas))) {
+    c.reserve = c.boost;
+    c.boost = 0;
+    notify(c, 'off');
+  } else if (toggle) {
+    if (c.brake) notify(c, 'braking');
+    else if (c.reserve || c.charge) {
+      if (!c.reserve) {
+        c.charge--;
+        c.used++;
+      }
+      c.boost = c.reserve || bottle;
+      c.reserve = 0;
+      c.noticeTime = 0;
+    } else notify(c, 'empty');
+  }
+  c.boost = c.boost <= H + 1e-9 ? 0 : c.boost - H;
+}
+const wheelRPM = (ratio: number, v: number) => 28.1 * ratio * v;
+export function downshiftSpeed(c: Car) {
+  const spec = specs[c.model];
+  return c.gear > 1 ? Math.floor((3.6 * spec.limit * 0.984) / wheelRPM(spec.ratios[c.gear - 2], 1)) : 0;
+}
+function gearbox(c: Car, i: Input) {
+  const spec = specs[c.model],
+    ratios = spec.ratios;
+  const rpmAt = (gear: number) => wheelRPM(ratios[gear - 1], c.v);
+  c.shift = Math.max(0, c.shift - H);
+  c.gearHold = Math.max(0, c.gearHold - H);
+  c.blip = Math.max(0, c.blip - H);
+  // A held paddle never runs through the box. One early downshift can
+  // wait briefly under deceleration for a safe shaft speed.
+  if (i.tap === 'down' || i.tap === 'up') {
+    c.pending = i.tap === 'down' ? -1 : 0.32;
+    c.noticeTime = 0;
+  }
+  if (c.shift) return;
+  const shift = (dir: number, manual: boolean) => {
+    c.gear += dir;
+    c.shift = dir > 0 ? 0.19 : 0.13;
+    if (dir < 0) c.blip = 0.13;
+    c.gearHold = manual ? 4.5 : 0;
+    c.noticeTime = 0;
+    c.pending = 0;
+  };
+  if (c.pending) {
+    const dir = Math.sign(c.pending);
+    const target = c.gear + dir;
+    if (target < 1 || target > ratios.length) notify(c, dir < 0 ? 'first' : 'last');
+    else if (dir < 0 && rpmAt(target) > spec.limit * 0.984) {
+      if ((!i.gas || c.brake) && c.pending < -H) {
+        c.pending += H;
+        return;
+      }
+      notify(c, 'lower');
+    } else if (dir > 0 && rpmAt(target) < 1450) notify(c, 'higher');
+    else {
+      shift(dir, true);
+      return;
+    }
+    c.pending = 0;
+  }
+  // Release the temporary manual selection at the rev limit or before a stall.
+  if (
+    c.gear < ratios.length &&
+    c.rpm > spec.limit * 0.953 &&
+    ((i.gas && !c.brake) || rpmAt(c.gear) >= spec.limit)
+  ) {
+    shift(1, false);
+  } else if (c.gear > 1 && (rpmAt(c.gear) < 1280 || (!c.gearHold && rpmAt(c.gear - 1) < spec.limit * 0.81))) {
+    shift(-1, false);
+  }
+}
 export function engine(c: Car, i: Input, wet: number, slope: number) {
   const spec = specs[c.model],
     v = c.v;
-  if (i.nitro && !c.latch && c.charge && !c.boost) {
-    c.charge--;
-    c.boost = 2.45;
-    c.used++;
-  }
-  c.latch = i.nitro;
-  c.boost = Math.max(0, c.boost - H);
+  c.noticeTime = Math.max(0, c.noticeTime - H);
+  c.handbrake = !!i.handbrake;
+  c.brake = i.brake || c.handbrake;
+  valve(c, i);
+  gearbox(c, i);
   const gearing = spec.ratios;
-  c.shift = Math.max(0, c.shift - H);
-  if (!c.shift) {
-    if (c.rpm > spec.limit * 0.953 && c.gear < gearing.length) {
-      c.gear++;
-      c.shift = 0.19;
-    } else if (c.gear > 1 && v * 28.1 * gearing[c.gear - 2] < spec.limit * 0.81) {
-      c.gear--;
-      c.shift = 0.13;
-    }
-  }
-  c.brake = i.brake;
-  c.load = mix(c.load, Number(i.gas && !i.brake) * (1 - clamp(c.shift * 11)), H * 34);
   const ratio = gearing[c.gear - 1];
-  c.rpm = mix(c.rpm, clamp(Math.max(950 + c.load * 1950, v * 28.1 * ratio), 950, spec.limit), H * 24);
+  const clutch = 1 - clamp(c.shift * 11);
+  c.lock = mix(c.lock, +c.handbrake, H * (c.handbrake ? 22 : 9));
+  c.load = mix(c.load, Number(i.gas && !c.brake) * clutch, H * 34);
+  const matched = wheelRPM(ratio, v);
+  const revTarget = mix(matched, 950, c.lock) + c.blip * 1800;
+  c.rpm = mix(c.rpm, clamp(Math.max(950 + c.load * 1950, revTarget), 950, spec.limit), H * 24);
   const pct = (c.rpm / spec.limit) * 4,
     k = Math.min(3, Math.floor(pct));
   const torque = mix(spec.torque[k], spec.torque[k + 1], pct - k);
   const force = (c.load * torque * ratio * 0.91) / 0.34 / spec.mass;
   const traction = [8.4, 10.4, 8.1][c.model] * (1 - 0.23 * wet - 0.14 * Math.abs(c.steer));
+  // Closed-throttle pumping and friction torque act through the engaged
+  // ratio at the driven axle. The clutch opens during a shift, at a crawl
+  // and when locking the rear wheels. Brakes share the tyre budget.
+  const rpm = c.rpm / spec.limit;
+  const resistingTorque = spec.torque[3] * (0.082 + 0.4 * rpm * rpm);
+  c.engineDrag =
+    ((resistingTorque * ratio * 0.91) / (0.34 * spec.mass)) *
+    (1 - c.load) *
+    clutch *
+    (1 - c.lock) *
+    clamp((matched - 920) / 780);
+  const adhesion = 1 - 0.23 * wet;
+  const service = i.brake ? spec.stop * adhesion : 0;
+  const rear = c.lock * (5.8 - 1.2 * wet);
+  const decel = Math.min(spec.stop * 1.14 * adhesion, service + c.engineDrag + rear * (i.brake ? 0.09 : 1));
   const acc =
-    Math.min(traction, force) +
-    (c.boost && !i.brake ? 8.8 : 0) -
-    0.18 -
-    (1 - c.load) * 1.18 -
+    (c.brake ? 0 : Math.min(traction, force) * (1 - c.lock)) +
+    (c.boost ? 8.8 : 0) -
+    0.24 -
     (spec.drag * v * v) / spec.mass -
-    (i.brake ? spec.stop * (1 - 0.23 * wet) : 0) -
+    decel -
     9.81 * slope;
   c.v = clamp(
     v + H * acc,
@@ -233,6 +342,7 @@ export function engine(c: Car, i: Input, wet: number, slope: number) {
       (c.boost ? 12 : Math.max(0, v - spec.limit / (28.1 * gearing.at(-1)!) - H * 4)),
   );
   c.spin += (H * v) / 0.339;
+  c.rearSpin += (H * v * (1 - c.lock)) / 0.339;
   c.pitch = mix(c.pitch, acc * 0.002, H * 8);
   return force - traction;
 }
@@ -257,12 +367,20 @@ function move(c: Car, i: Input) {
     clamp(1.18 - v * 0.008, 0.45, 1) *
     clamp((Math.abs(align) - 0.65) * 4) *
     (i.turn ? 0.46 : 1);
-  const demand = c.steer * limit * 1.09 + assist * clamp(error * 3, -limit, limit);
-  c.yaw = mix(c.yaw, clamp(demand, -limit, limit), H * (12 - (spec.base - 2.5) * 8));
+  // A brief rear lock lets the body rotate into the corner before the
+  // velocity vector catches up. At low speed it just holds the car still.
+  const skid = c.lock * clamp((v - 3) / 8) * (1 + wet * 0.22);
+  const demand =
+    c.steer * limit * (1.09 + skid * 0.68) + assist * (1 - 0.86 * skid) * clamp(error * 3, -limit, limit);
+  const yawLimit = Math.min(2.15, limit * (1 + skid * 0.82));
+  c.yaw = mix(c.yaw, clamp(demand, -yawLimit, yawLimit), H * (12 - (spec.base - 2.5) * 8));
   c.a = angle(c.a + c.yaw * H);
-  c.roll = mix(c.roll, c.yaw * v * 0.0036, H * 8);
+  c.roll = mix(c.roll, c.yaw * v * (1 - 0.46 * skid) * 0.0036, H * 8);
   c.slip = clamp(((Math.abs(c.yaw) * v) / grip) * 1.55 - 0.84 + Math.max(excess, 0) * 0.084);
-  c.side = mix(c.side, -c.yaw * v * (0.054 + 0.07 * c.slip), H * (10 - 3 * wet));
+  c.slip = Math.max(c.slip, c.lock * clamp(v / 7));
+  const slide = -c.yaw * v * (0.054 + 0.07 * c.slip + skid * 0.19);
+  c.side = mix(c.side, clamp(slide, -v * 0.68, v * 0.68), H * (10 - 3 * wet - 3 * skid));
+  c.side = clamp(c.side, -v * 0.78, v * 0.78);
   const next = offset(c, v * H, c.side * H);
   c.x = next.x;
   c.z = next.z;
@@ -374,7 +492,7 @@ export function collect(r: Race, prev: Point[]) {
     let first = Infinity,
       winner: Car | undefined;
     for (const c of r.grid) {
-      if (c.charge >= 3 || c.ghost || c.finish) continue;
+      if (inventory(c) >= 3 || c.ghost || c.finish) continue;
       const p = prev[c.id];
       if (dist(c, item) > 3 || Math.abs(item.y - c.y) > 2) continue;
       // First intersection with the pickup disc, in either direction.
@@ -433,7 +551,9 @@ export function pilot(r: Race, c: Car): Input {
     const normal = clamp(bend * 190, -2.9, 2.9) + (style - 1.5) * 0.96 + (drift - 0.5) * (3 - level);
     const item = r.items.find((p) => p.owner < 0 && p.s > c.s - 4 && p.s < c.s + Math.max(53, v * 2.3));
     const goal =
-      item && c.charge < 3 && (style !== 2 || c.charge === 0) ? relative(at(line, item.s), item).d : normal;
+      item && inventory(c) < 3 && (style !== 2 || c.charge === 0)
+        ? relative(at(line, item.s), item).d
+        : normal;
     // Set up on the inside before the road forks. Avoid shadowing a
     // car on a parallel exit that is no longer on the course.
     const fork = r.index === 2 && Math.abs((c.s % r.route.lap.length) - 1030) < 105;
@@ -473,7 +593,7 @@ export function pilot(r: Race, c: Car): Input {
       target = Math.min(target, Math.max(5, o.v - 1));
   }
   const nitro =
-    c.charge > 0 &&
+    (c.charge > 0 || c.reserve > 0) &&
     !c.boost &&
     v > 12 + style * 4 &&
     target > v + (style === 2 ? 22 : 12) &&
