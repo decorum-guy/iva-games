@@ -538,11 +538,14 @@ export default function App({seed}:{seed?:Seed}) {
     );
   };
 
+  const strategyRound = selectedRoom && route.page === "rooms" && route.roomId === selectedRoom.roomId
+    && isStrategy(selectedRoom.gameId) && !selectedRoom.archived && selectedRoom.matchId
+    && (selectedRoom.state === "playing" || selectedRoom.state === "finished");
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
       {selectedRoom && !territorialMatch && !((isStrategy(selectedRoom.gameId) || isParty(selectedRoom.gameId) || selectedRoom.gameId === "walking-crowns" || isAtelier(selectedRoom.gameId) || selectedRoom.gameId === "bubble-loot") && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
         <RoomTools lang={lang} game={selectedRoom.gameId} current={selectedRoom}/>}
-      <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
+      <div className={`portal ${strategyRound ? "strategy-round" : ""} ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
           <div className="language-switch" aria-label={t("Язык", "Language")}>
             <button aria-pressed={lang === "ru"} onClick={() => setLang("ru")}>

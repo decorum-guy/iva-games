@@ -1,17 +1,36 @@
-import * as T from 'three'
+import * as T from 'three';
 
 // A seeded tile shared by the stellar granulation, flare filaments and distant dust.
-export function randomness(seed=78){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
-export function skySurface(){
- const r=randomness()
- const texture=new T.DataTexture(Uint8Array.from({length:256*256*4},()=>Math.floor(256*r())),256,256,T.RGBAFormat)
- texture.wrapS=texture.wrapT=T.RepeatWrapping
- texture.minFilter=texture.magFilter=T.LinearFilter
- texture.needsUpdate=true
- const uniforms={field:{value:texture},sun:{value:new T.Vector3()},size:{value:new T.Vector2()},time:{value:0},eclipse:{value:0}}
- const mat=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms,
- vertexShader:`varying vec2 uv0; void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }`,
- fragmentShader:`
+export function randomness(seed = 78) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+export function skySurface() {
+  const r = randomness();
+  const texture = new T.DataTexture(
+    Uint8Array.from({ length: 256 * 256 * 4 }, () => Math.floor(256 * r())),
+    256,
+    256,
+    T.RGBAFormat,
+  );
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.minFilter = texture.magFilter = T.LinearFilter;
+  texture.needsUpdate = true;
+  const uniforms = {
+    field: { value: texture },
+    sun: { value: new T.Vector3() },
+    size: { value: new T.Vector2() },
+    time: { value: 0 },
+    eclipse: { value: 0 },
+  };
+  const mat = new T.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms,
+    vertexShader: `varying vec2 uv0; void main(){ uv0=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+    fragmentShader: `
  uniform sampler2D field;
  uniform float time;
  uniform vec3 sun;
@@ -82,7 +101,53 @@ export function skySurface(){
    shade*=1.-.33*dot(uv0-.5,uv0-.5)*2.;
    shade+=(texture2D(field,gl_FragCoord.xy/256.).b-.5)*.021;
    gl_FragColor=vec4(shade,1.);
- }`})
- const mesh=new T.Mesh(new T.PlaneGeometry(2,2),mat);mesh.frustumCulled=false;mesh.renderOrder=-10
- return {mesh,uniforms,dispose(){mesh.geometry.dispose();texture.dispose();mat.dispose()}}
+ }`,
+  });
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+  return {
+    mesh,
+    uniforms,
+    dispose() {
+      mesh.geometry.dispose();
+      texture.dispose();
+      mat.dispose();
+    },
+  };
+}
+
+// An analytical HDR probe. A compact solar lobe lights the folds while the blue limb
+// below the array reflects in the polished spindle. Computed once per context.
+export function probe(renderer: T.WebGLRenderer) {
+  const w = 256,
+    h = 128,
+    buf = new Uint16Array(w * h * 4);
+  const sun = new T.Vector3(-0.84, 0.53, 0.44).normalize();
+  const d = new T.Vector3();
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const a = (i / w - 0.5) * Math.PI * 2,
+        b = (j / h - 0.5) * Math.PI;
+      d.set(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));
+      const dp = Math.max(d.dot(sun), 0);
+      const limb = Math.exp(-((b + 0.53 + 0.09 * d.z) ** 2) * 180);
+      const radiance = dp ** 9 * 1.6 + dp ** 34 * 5 + dp ** 95 * 15;
+      const fill = 0.18 + 0.115 * Math.sin(6 * a) * Math.cos(4 * b);
+      const rgb = [
+        fill + 0.71 * limb + radiance,
+        fill + 1.25 * limb + radiance * 0.67,
+        fill + 0.08 + 2.6 * limb + radiance * 0.32,
+        1,
+      ];
+      for (let c = 0; c < 4; c++) buf[(j * w + i) * 4 + c] = T.DataUtils.toHalfFloat(rgb[c]);
+    }
+  const map = new T.DataTexture(buf, w, h, T.RGBAFormat, T.HalfFloatType);
+  map.mapping = T.EquirectangularReflectionMapping;
+  map.needsUpdate = true;
+  const filter = new T.PMREMGenerator(renderer);
+  const env = filter.fromEquirectangular(map);
+  map.dispose();
+  filter.dispose();
+  return env;
 }

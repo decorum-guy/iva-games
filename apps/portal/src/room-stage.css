@@ -98,3 +98,7 @@ div.room-replay > button:focus-visible { outline:3px solid currentColor; outline
 }
 [data-stage="revel"] { --ink:#45192e; --paper:#fff1d8; --accent:#ffc667; --face:Georgia,serif }
 [data-stage="helion"] { --ink:#112234; --paper:#edf6fb; --accent:#86efff; --face:"Roboto Condensed",sans-serif }
+/* The match supplies its own controls and language switch on both guest and host routes. */
+.portal.strategy-round > :is(.sidebar,.mobile-account,.language-switch) { display:none }
+.portal.strategy-round .workspace { margin:0; padding:0; max-width:none }
+.portal.strategy-round { position:fixed; inset:0; overflow:hidden }
