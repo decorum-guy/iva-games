@@ -79,10 +79,10 @@ export default function Zarevo({ lang }: { lang: 'ru' | 'en' }) {
       const spec = specs[model];
       find('model').textContent = spec.name + '  /  V' + [6, 8, 12][model];
       find('stat').textContent =
-        ['3.84', '3.37', '3.80'][model] +
+        ['3.85', '3.24', '3.80'][model] +
         t(' с до 100', ' s to 100') +
         '   /   ' +
-        [276, 270, 321][model] +
+        [258, 277, 321][model] +
         t(' км/ч', ' km/h');
       find('spec').textContent =
         spec.mass +

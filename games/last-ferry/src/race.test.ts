@@ -175,6 +175,14 @@ describe('720 degrees', () => {
         expect(stroke(model, c, t + 630).stroke).toBe('compression');
       }
     });
+    it('counts idle events across block boundaries for ' + m.order.length, () => {
+      const mix = new Mix(),
+        state = signal(create(0, model, 1, 'free'));
+      const l = new Float32Array(128),
+        r = new Float32Array(128);
+      for (let i = 0; i < 750; i++) mix.render(l, r, 48000, state);
+      expect(mix.engines[0].fires).toBe(Math.floor((950 * m.order.length) / 60));
+    });
     for (const rpm of [3000, 6000])
       it(m.order.length + ' cylinders at ' + rpm, () => {
         const mix = new Mix(),
@@ -212,6 +220,13 @@ describe('Road book and instruments', () => {
         distance: 159,
       });
     expect(maneuver(tracks[0].line, tracks[0].line.length - 1)).toBeUndefined();
+  });
+  it('keeps the straight exit at the junction with a perpendicular road', () => {
+    expect(maneuver(tracks[0].line, city.route('ABC').length - 120)).toMatchObject({
+      fork: true,
+      side: 0,
+      distance: 120,
+    });
   });
   it('keeps all six pins distinct from the player even in a pack', () => {
     const pins = markerPositions(Array.from({ length: 6 }, () => ({ x: 0, y: 0 })));

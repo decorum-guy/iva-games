@@ -34,7 +34,8 @@ function turns(path: Path) {
       const index = choices.findIndex((v) => q.id.includes(v.key[1]));
       if (index < 0) continue;
       const dir = choices[index].dir;
-      const side = Math.abs(dir) > 0.38 ? Math.sign(dir) : choices.length === 2 ? (index ? 1 : -1) : 0;
+      const parallel = choices.length === 2 && choices[1].dir - choices[0].dir < 0.8;
+      const side = parallel ? (index ? 1 : -1) : Math.abs(dir) > 0.38 ? Math.sign(dir) : 0;
       out.push({ start: q.s, end: q.s + 4, delta: side, fork: true });
     } else if (Math.abs(delta) > 0.00045 * (q.s - p.s)) {
       if (!arc || arc.end < p.s - 4 || delta * arc.delta < 0) {
@@ -339,7 +340,8 @@ export function instruments(el: HTMLCanvasElement) {
     if (cue || remaining) {
       const labelWidth = small ? 137 : 172;
       const mid = Math.max(margin + labelWidth / 2, mapX);
-      const top = center - rad - (short ? 40 : 46);
+      const compact = small && !short && h < 680;
+      const top = compact ? (isRace || free ? margin + 57 : margin) : center - rad - (short ? 40 : 46);
       c.fillStyle = q.wrong ? '#942d1e' : '#071324ed';
       c.fillRect(mid - labelWidth / 2, top, labelWidth, short ? 41 : 47);
       text(remaining, mid, top + (short ? 14 : 16), small ? 13 : 15, white);
