@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { "./room-menu": "./src/RoomMenu.tsx", ".": "./src/index.ts", "./lab": "./src/lab.ts", "./http": "./src/http.ts" },
+  "exports": { "./strategy-runtime": "./src/strategy-runtime.ts", "./strategy-client": "./src/strategy-client.ts", "./room-menu": "./src/RoomMenu.tsx", ".": "./src/index.ts", "./lab": "./src/lab.ts", "./http": "./src/http.ts" },
   "peerDependencies": { "react": ">=18", "react-dom": ">=18" },
   "peerDependenciesMeta": { "react": { "optional": true }, "react-dom": { "optional": true } },
   "dependencies": { "better-sqlite3": "13.2.0" }
