@@ -4,6 +4,7 @@ import { exhaustFrame } from './exhaust';
 import { specs, car, wheel, type Race } from './race';
 import { coupe } from './car';
 import { world } from './world';
+import { shutter } from './shutter';
 import { surface } from './surface';
 
 export function view(canvas: HTMLCanvasElement) {
@@ -16,8 +17,8 @@ export function view(canvas: HTMLCanvasElement) {
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
-  scene.fog = new T.FogExp2(art ? 0xe1c6b1 : 0xbad2df, 0.00228);
-  const sun = new T.DirectionalLight(art ? 0xffd197 : 0xffffff, art ? 4.05 : 1.75);
+  scene.fog = new T.FogExp2(art ? 0xc8bfb2 : 0xbad2df, 0.00269);
+  const sun = new T.DirectionalLight(art ? 0xffd6a7 : 0xffffff, art ? 3.46 : 1.75);
   const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x776956, art ? 1.19 : 1.72);
   scene.add(sun, sun.target, fill);
   const bounce = new T.DirectionalLight(0xffdaca, 0.34);
@@ -28,9 +29,9 @@ export function view(canvas: HTMLCanvasElement) {
   sun.castShadow = art;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
-  sun.shadow.radius = 2.5;
+  sun.shadow.radius = 3.7;
   sun.shadow.normalBias = 0.018;
-  sun.shadow.bias = -0.00013;
+  sun.shadow.bias = -0.00021;
   const land = surface(scene),
     terrain = world(scene);
   land.light.value = +art;
@@ -39,6 +40,9 @@ export function view(canvas: HTMLCanvasElement) {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
+  const lightOffset = new T.Vector3(-55, 28, -79);
+  const lightBasis = new T.Matrix4().lookAt(lightOffset, new T.Vector3(), new T.Vector3(0, 1, 0));
+  const lightInverse = lightBasis.clone().invert();
   const probe = new T.CubeCamera(0.35, 1400, env);
   let face = 0;
   // Join successive rear contact patches in world space, including during a slide.
@@ -88,13 +92,14 @@ export function view(canvas: HTMLCanvasElement) {
   );
   spray.frustumCulled = false;
   scene.add(spray);
+  const exposure = shutter(scene);
   const fumes = exhaustFrame();
   const models = new Map<number, ReturnType<typeof coupe>>();
   const paints = [0xda4216, 0x36526b, 0xe09025, 0xc4c7bc, 0x512c58, 0x137067, 0x991728];
   function model(i: number, m: number) {
     const key = i * 3 + m;
     if (!models.has(key))
-      models.set(key, coupe(scene, m, i ? paints[i] : [0xd44115, 0x224c81, 0xd6ba76][m], env.texture, fumes));
+      models.set(key, coupe(scene, m, i ? paints[i] : [0xaf3b16, 0x224c81, 0xb4a98a][m], env.texture, fumes));
     return models.get(key)!;
   }
   const marker = new T.Group();
@@ -257,10 +262,17 @@ export function view(canvas: HTMLCanvasElement) {
         place(m, item, 1.7 + Math.sin(r.time * 3) * 0.16);
       });
       sun.target.position.set(p.x + 14 * Math.sin(a), p.y, -p.z - 14 * Math.cos(a));
-      sun.position.copy(sun.target.position).add(new T.Vector3(63, 31, -72));
+      // Lock the moving shadow frustum to whole shadow texels.
+      sun.target.position
+        .applyMatrix4(lightInverse)
+        .multiplyScalar(2048 / 80)
+        .round()
+        .multiplyScalar(80 / 2048)
+        .applyMatrix4(lightBasis);
+      sun.position.copy(sun.target.position).add(lightOffset);
       fill.intensity = (art ? 1.32 : 1.72) - 0.76 * tunnel(p.road);
       renderer.toneMappingExposure = 1.32 + 0.56 * tunnel(p.road);
-      land.clock.value += dt;
+      land.clock.value = garage ? land.clock.value + dt : r.time;
 
       if (reset) {
         birth.fill(-10);
@@ -310,6 +322,7 @@ export function view(canvas: HTMLCanvasElement) {
         else drops[i * 3 + 1] += dt * ((2.9 * (i % 7)) / 7 - 10 * age);
       }
       geo.attributes.position.needsUpdate = true;
+      exposure(0);
       marker.visible = false;
       renderer.shadowMap.autoUpdate = false;
       const wet = [140, 387, 735].some((c) => Math.abs(c - p.road.u) < 152);
@@ -327,6 +340,8 @@ export function view(canvas: HTMLCanvasElement) {
       marker.visible = !garage;
       for (const m of cars) m.group.visible = true;
       renderer.shadowMap.needsUpdate = true;
+      exposure(garage || reduced || !land.quality.value ? 0 : q.v);
+      if (!frames) renderer.compile(scene, camera);
       renderer.render(scene, camera);
       frames++;
     },

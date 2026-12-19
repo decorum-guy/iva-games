@@ -52,7 +52,7 @@ export function coupe(
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
   const paint = new T.MeshPhysicalMaterial({
       color,
-      metalness: 0.48,
+      metalness: 0.57,
       roughness: 0.245,
       clearcoat: 1,
       clearcoatRoughness: 0.13,
@@ -61,6 +61,7 @@ export function coupe(
     seal = mat(0x11141b),
     rubber = mat(0x17191c, 0.02, 0.89),
     chrome = mat(0xc2c9ce, 0.86, 0.2);
+  const exhaustMetal = chrome.clone();
   const glass = mat(0x182332, 0.3, 0.12);
   glass.transparent = true;
   glass.opacity = 0.69;
@@ -68,9 +69,10 @@ export function coupe(
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
   for (const [m, weight, blur] of [
-    [paint, 0.127, 1.58],
+    [paint, 0.188, 1.21],
     [chrome, 0.66, 1.45],
-    [glass, 0.36, 1.22],
+    [exhaustMetal, 0.48, 1.71],
+    [glass, 0.312, 1.22],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.localSky = { value: environment };
@@ -157,10 +159,11 @@ export function coupe(
     return (
       lip -
       ((muscle ? 0.065 : gt ? 0.124 : 0.083) * (1 - t)) / 2 -
-      (gt ? 0.18 : 0.116) * Math.max(0, -t) ** 5 +
+      (gt ? 0.135 : 0.111) * Math.max(0, -t) ** 5 +
       (0.049 + 0.067 * swell) * u * u -
       (muscle ? 0.087 : 0.109) * u ** 8 +
-      0.047 * rounded((t - 0.9) / 0.14) +
+      0.042 * rounded((t - 0.9) / 0.14) -
+      0.041 * rounded((Math.abs(t) - 1) / 0.037) +
       (gt ? 0.09 : 0.024) * swell * u * u
     );
   };
@@ -218,7 +221,9 @@ export function coupe(
       x + (edge[0] - waist(z)) * u,
       y + (bottom - y) * t,
       d +
-        end * k * (0.038 * Math.sin(Math.PI * t * 1.35) - 0.038 * rounded((t - 0.31) / 0.18) - 0.04 * t ** 3),
+        end *
+          k *
+          (0.049 * Math.sin(Math.PI * t * 1.48) - 0.038 * rounded((t - 0.31) / 0.18) - 0.085 * t ** 3),
     ];
   }
   for (const end of [-1, 1]) {
@@ -273,23 +278,64 @@ export function coupe(
     }
     for (const sign of [-1, 1]) {
       if (end < 0) {
-        const pts = line(12, (t) => trim(sign * (0.5 + t * 0.464), 0.55 + 0.034 * t + 0.03 * t * t, 0.02));
-        strip(body, smoked, pts, 0.065);
+        const lamp = (s: number, t: number, d: number) => {
+          const u = (muscle ? 0.417 : gt ? 0.575 : 0.484) + s * (muscle ? 0.518 : gt ? 0.369 : 0.444);
+          const h = gt ? 0.472 + 0.065 * s : muscle ? 0.663 + 0.012 * s : 0.568 + 0.036 * s;
+          return trim(
+            sign * u,
+            h + t * (muscle ? 0.079 : gt ? 0.041 : 0.059) * (0.73 + 0.27 * Math.sin(Math.PI * s)),
+            d,
+          );
+        };
+        panels(
+          line(8, (t) => [t]).map(([t]) => line(21, (u) => lamp(u, 2 * t - 1, 0.015))),
+          smoked,
+        );
         strip(
           body,
           head,
-          pts.map(([x, y, z]) => [x, y + 0.02, z - 0.052]),
-          0.016,
+          line(21, (u) => lamp(u, 0.686, 0.023)),
+          gt ? 0.009 : 0.012,
         );
-        for (const t of [0.62, 0.79]) {
-          const [x, y, z] = trim(sign * t, 0.556, 0.074);
-          mesh(body, new T.TorusGeometry(0.041, 0.01, 6, 16), chrome, x, y, z);
-          mesh(body, new T.CircleGeometry(0.033, 16), head, x, y, z - 0.007);
+        strip(
+          body,
+          chrome,
+          line(21, (u) => lamp(u, -0.92, 0.02)),
+          0.006,
+        );
+        for (const t of gt ? [0.27, 0.49, 0.71] : [0.271, 0.595]) {
+          const [x, y, z] = lamp(t, -0.134, 0.023);
+          const r = gt ? 0.021 : muscle ? 0.044 : 0.032;
+          mesh(body, new T.TorusGeometry(r, 0.006, 6, 20), chrome, x, y, z).rotation.y = -sign * t * 0.41;
+          mesh(body, new T.CircleGeometry(r * 0.75, 20), head, x, y, z - 0.005).rotation.y = -sign * t * 0.41;
         }
+        // Side brake inlet following the front bumper.
+        panels(
+          line(5, (t) => [t]).map(([t]) =>
+            line(8, (u) => trim(sign * (0.794 + u * 0.147), 0.306 + t * (0.096 + 0.045 * u), 0.021)),
+          ),
+          shell,
+        );
+        for (let row = 0; row < 3; row++)
+          strip(
+            body,
+            smoked,
+            line(7, (u) => trim(sign * (0.798 + u * 0.141), 0.321 + row * 0.036, 0.025)),
+            0.008,
+          );
+        strip(
+          body,
+          seal,
+          line(28, (t) => {
+            const [x, y, z] = deck(-length + 0.118 + t * (length - 1.18), sign * (0.478 + 0.24 * t));
+            return [x, y + 0.002, z];
+          }),
+          0.004,
+        );
       } else if (muscle) {
         for (let j = 0; j < 3; j++) {
           const u = sign * (0.49 + 0.158 * j);
-          const [x, y, z] = trim(u, 0.765, 0.039);
+          const [x, y, z] = trim(u, 0.765, 0.017);
           const lamp = box(body, lens, x, y, z, 0.112, 0.224, 0.061, 0.028);
           lamp.rotation.y = sign * 0.205;
           lamp.rotation.z = -sign * 0.16;
@@ -310,7 +356,7 @@ export function coupe(
         }
       } else if (!gt) {
         for (const u of [0.531, 0.815]) {
-          const [x, y, z] = trim(sign * u, 0.717, 0.037);
+          const [x, y, z] = trim(sign * u, 0.717, 0.022);
           const axis = sign * (u > 0.7 ? 0.34 : 0.15);
           const r = u > 0.7 ? 0.104 : 0.083;
           for (const [m, radius, depth, thick] of [
@@ -378,7 +424,7 @@ export function coupe(
   const canopy = (t: number, u: number) => {
     const v = curve.getPoint(t);
     const crown = 1 - 0.49 * Math.abs(2 * t - 1);
-    return [v.x * u, v.y - (0.059 * u * u + 0.032 * u ** 8) * crown, v.z - (2 * t - 1) * 0.125 * u * u];
+    return [v.x * u, v.y - (0.074 * u * u + 0.037 * u ** 8) * crown, v.z - (2 * t - 1) * 0.154 * u * u];
   };
   const edging = (t: number, u: number) => canopy(t, u).map((v, i) => (i === 1 ? v + 0.003 : v));
   for (const [a, b, m] of [
@@ -405,6 +451,46 @@ export function coupe(
       line(15, (u) => edging(0.773 + i * 0.031, (2 * u - 1) * 0.92)),
       0.0012,
     );
+  // Dark parcel shelf and stitched bolsters behind the tinted rear glass.
+  box(
+    body,
+    shell,
+    0,
+    gt ? 0.863 : muscle ? 0.974 : 0.931,
+    gt ? 0.642 : 0.748,
+    1.251,
+    0.079,
+    gt ? 0.79 : 1.036,
+    0.038,
+  );
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 2; j++) {
+      const bolster = box(
+        body,
+        smoked,
+        side * (0.232 + j * 0.302),
+        gt ? 0.979 : 1.047,
+        0.227,
+        0.077,
+        0.262,
+        0.175,
+        0.031,
+      );
+      bolster.rotation.x = 0.19;
+    }
+    for (let i = 0; i < 7; i++)
+      box(
+        body,
+        seal,
+        side * 0.443,
+        gt ? 0.909 : muscle ? 1.018 : 0.976,
+        0.811 + i * 0.033,
+        0.28,
+        0.009,
+        0.016,
+        0.003,
+      );
+  }
   const exhausts: number[][] = [];
   for (const sign of [-1, 1]) {
     const sideGlass = (t: number, v: number) => {
@@ -509,7 +595,16 @@ export function coupe(
         const d = z + 0.403 * Math.cos(t * Math.PI);
         return [sign * (waist(d) - 0.028), 0.339 + 0.403 * Math.sin(t * Math.PI), d];
       });
-      strip(body, seal, arch, 0.018);
+      // Back the wheel well so the road cannot show through the opposite arch.
+      mesh(
+        body,
+        new T.CircleGeometry(0.413, 40, 0, Math.PI),
+        shell,
+        sign * half * 0.599,
+        0.339,
+        z,
+      ).rotation.y = Math.PI / 2;
+      strip(body, seal, arch, 0.016);
       strip(
         body,
         paint,
@@ -543,10 +638,45 @@ export function coupe(
           0.27;
     }
     if (muscle) {
-      box(body, shell, sign * 0.269, 0.961, -1.491, 0.306, 0.082, 0.654, 0.039).rotation.x = -0.062;
+      const scoop = line(12, (t) => [t]).map(([t]) =>
+        line(8, (u) => {
+          const [x, y, z] = deck(-1.91 + t * 0.693, sign * (0.146 + 0.314 * u));
+          return [x, y + 0.007 + 0.076 * (1 - t) * Math.sin(Math.PI * u) ** 0.47, z];
+        }),
+      );
+      panels(scoop, paint);
+      panels([scoop[0], scoop[0].map(([x, , z]) => [x, 0.822, z])], shell);
       for (let j = 0; j < 4; j++)
-        box(body, seal, sign * 0.504, 1.303 - j * 0.076, 0.894 + j * 0.136, 0.477, 0.025, 0.156).rotation.x =
-          0.25;
+        strip(
+          body,
+          seal,
+          line(12, (u) => {
+            const [x, y, z] = canopy(0.789 + j * 0.052, (0.26 + u * 0.69) * sign);
+            return [x, y + 0.018, z];
+          }),
+          0.022,
+        );
+    }
+    if (gt) {
+      const vent = line(11, (t) => [t]).map(([t]) =>
+        line(6, (u) => {
+          const [x, y, z] = sideAt(0.293 + t * 0.592, 0.222 + (0.182 + t * 0.43) * u, sign);
+          return [x + 0.004 * sign, y, z];
+        }),
+      );
+      panels(vent, shell);
+      strip(
+        body,
+        paint,
+        vent.map((row) => row[6]),
+        0.018,
+      );
+      strip(
+        body,
+        smoked,
+        vent.map((row) => row[2]),
+        0.012,
+      );
     }
     const pipe = sign * (gt ? 0.109 : muscle ? 0.677 : 0.582),
       py = gt ? 0.354 : 0.319;
@@ -555,14 +685,14 @@ export function coupe(
       mesh(
         body,
         new T.CylinderGeometry(0.076, 0.084, 0.217, 32, 1, true),
-        chrome,
+        exhaustMetal,
         x,
         py,
-        length - 0.055,
+        length - 0.087,
       ).rotation.x = Math.PI / 2;
-      mesh(body, new T.CircleGeometry(0.078, 32), shell, x, py, length + 0.036);
-      mesh(body, new T.TorusGeometry(0.074, 0.009, 6, 32), chrome, x, py, length + 0.056);
-      exhausts.push([x, py, length + 0.061]);
+      mesh(body, new T.CircleGeometry(0.078, 32), shell, x, py, length + 0.004);
+      mesh(body, new T.TorusGeometry(0.074, 0.009, 6, 32), exhaustMetal, x, py, length + 0.024);
+      exhausts.push([x, py, length + 0.029]);
     }
   }
   if (gt) box(body, smoked, 0, 1.218, 1.947, 1.819, 0.049, 0.221, 0.022).rotation.x = -0.11;
@@ -699,7 +829,7 @@ export function coupe(
     exhausts,
     update(q: Car, distance: number, time: number, reduced: boolean) {
       const hot = heat(q, time, reduced, distance);
-      chrome.emissive.setRGB(0.14 * hot, 0.056 * hot, 0.023 * hot);
+      exhaustMetal.emissive.setRGB(0.29 * hot, 0.13 * hot, 0.084 * hot);
       group.position.set(q.x, q.y, -q.z);
       group.rotation.y = -q.a;
       stop.color.set(q.brake ? 0xff1e0b : 0xc30c03).multiplyScalar(q.brake ? 4 : 1);
@@ -710,7 +840,7 @@ export function coupe(
         carrier.position.set(w.d, h + 0.339, -w.l);
         carrier.rotation.y = i < 2 ? -0.31 * q.steer : 0;
         rim.rotation.x = -q.spin;
-        carrier.visible = distance < 116;
+        carrier.visible = true;
         return h;
       });
       body.position.y = levels.reduce((a, b) => a + b, 0) / 4;

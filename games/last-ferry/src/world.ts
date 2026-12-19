@@ -81,7 +81,7 @@ function landscapeMaterials() {
     map: spray,
     alphaTest: 0.31,
     alphaToCoverage: true,
-    emissive: 0x101405,
+    emissive: 0x111205,
     side: T.DoubleSide,
   });
   stone.addEventListener('dispose', () => layers.dispose());
@@ -187,10 +187,10 @@ export function world(scene: T.Scene) {
   }
   function tree(p: Sample, x: number) {
     const side = Math.sign(x),
-      h = 4.3 + rand() * 4.8;
+      h = 3.54 + rand() * 4.29;
     const tall = rand() < 0.25,
-      spread = tall ? 1.7 : 3.1 + rand() * 1.9;
-    const bend = (0.035 + rand() * 0.128) * side;
+      spread = tall ? 1.7 : 3.56 + rand() * 2.26;
+    const bend = (0.051 + rand() * 0.161) * side;
     const stem = offset(p, 0, x);
     const root = new T.Vector3(stem.x, stem.y - 0.18, -stem.z);
     const point = (d: number, s: number, y: number) => {
@@ -227,12 +227,12 @@ export function world(scene: T.Scene) {
     const verts: number[] = [],
       colors: number[] = [],
       idx: number[] = [];
-    const count = 512;
+    const count = 1024;
     for (let i = 0; i <= count; i++) {
       const phi = (2 * Math.PI * i) / count;
       const ridge =
-        48 +
-        layer * 58 +
+        64 +
+        layer * 51 +
         Math.sin(5 * phi + layer * 1.7) * (16 + layer * 16) +
         Math.cos(14 * phi + layer) * 17 +
         Math.sin(phi * 37) * 6 +
@@ -244,8 +244,11 @@ export function world(scene: T.Scene) {
           Math.cos(32 * phi + layer + 0.8 * t) +
           0.52 * Math.sin(77 * phi + 5 * t) +
           0.31 * Math.sin(141 * phi + t);
-        const r = 384 + layer * 215 + 139 * t + fold * 16;
-        const y = -21 + t * (ridge + fold * 12 + Math.sin(191 * phi) * 3.6);
+        const r = 537 + layer * 147 + 186 * t + fold * 17;
+        const y =
+          -21 +
+          t * (ridge + fold * 6 + Math.sin(191 * phi) * 3.6 + Math.cos(412 * phi) * 2.87) +
+          4.3 * Math.sin(267 * phi + t * 9);
         verts.push(r * Math.cos(a), y, r * Math.sin(a));
         const color = new T.Color([0x435949, 0x51616c, 0x807c78][layer]);
         if (t > 0.63 + 0.09 * fold) color.lerp(new T.Color(0xb3aea0), layer === 2 ? 0.74 : 0.26);
@@ -262,13 +265,21 @@ export function world(scene: T.Scene) {
     geo.computeVertexNormals();
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.mist = { value: 0.29 + 0.16 * layer };
+      shader.uniforms.mist = { value: 0.13 + 0.139 * layer };
+      shader.uniforms.relief = { value: stone.map };
+      shader.vertexShader =
+        'varying vec3 slope;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n slope=position;');
       shader.fragmentShader =
-        'uniform float mist;\n' +
+        'varying vec3 slope;uniform sampler2D relief;uniform float mist;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
-     outgoingLight=mix(outgoingLight,vec3(.86,.79,.716),mist);
+     vec2 uv=vec2(slope.x*.64+slope.z*.83,slope.y*.46)/89.;
+     vec3 grain=texture2D(relief,uv).rgb;
+     outgoingLight*=.43+grain*1.18;
+     float air=mist+.18*(1.-smoothstep(1.,113.,slope.y));
+     outgoingLight=mix(outgoingLight,vec3(.78,.786,.811),air);
      #include <opaque_fragment>`,
         );
     };
@@ -286,7 +297,7 @@ export function world(scene: T.Scene) {
     block(base, 0, h - 4, 21, 0.84, 18, 0x514a47);
     block(base, 0, h - 2.5, 11, 3, 10, 0x504e51);
     for (let j = 0; j < h - 5; j += 3.4) {
-      block(base, 10.1, j, 1, 1.93, 16.5, 0x384150);
+      block(base, 10.1, j, 1, 1.93, 16.5, 0x405468);
       block(base, 10.6, j - 1.21, 1.7, 0.29, 17, 0xb8a88d);
       for (let k = -2; k <= 2; k++) {
         const bay = offset(base, k * 3.17) as Sample;
@@ -309,6 +320,30 @@ export function world(scene: T.Scene) {
       block(wheel, Math.cos(a) * 31, 30 + Math.sin(a) * 31, 2.6, 2.4, 1.9, 0xcd3822);
       block(wheel, Math.cos(a) * 31, 30.3 + Math.sin(a) * 31, 2.66, 0.98, 2, 0xffe08b, 0, true);
     }
+  }
+  // Two rims with transverse ties give the wheel depth from the side.
+  for (let i = 0; i < 64; i++) {
+    const a = (i * Math.PI) / 32;
+    const rear = offset(wheel, 3.7) as Sample;
+    block(rear, Math.cos(a) * 31, 31 + Math.sin(a) * 31, 0.47, 3.15, 0.4, 0xa74124, a);
+    block(rear, Math.cos(a) * 28.8, 31 + Math.sin(a) * 28.8, 0.22, 2.94, 0.28, 0x82452e, a);
+    if (i % 2 === 0)
+      block(
+        offset(wheel, 1.84) as Sample,
+        Math.cos(a) * 31,
+        31 + Math.sin(a) * 31,
+        0.21,
+        0.21,
+        3.74,
+        0x863921,
+        a,
+      );
+  }
+  block(wheel, 0, 31, 3.42, 3.42, 8.18, 0xa49984);
+  for (let i = 0; i < 11; i++) {
+    const pontoon = offset(wheel, -7 - 12 * i) as Sample;
+    block(pontoon, 0, -4.51, 8.38, 0.73, 12.1, 0x635440);
+    for (const side of [-1, 1]) block(pontoon, side * 3.49, -4.83, 0.7, 3.4, 0.7, 0x4e4035);
   }
   // Cable stays on the elevated expressway. Deck and pylons follow the grade.
   for (const u of [310, 930]) {
@@ -364,7 +399,13 @@ export function world(scene: T.Scene) {
         block(p, x, 0.78, 0.12, 0.069, 0.21, i % 3 ? 0xf9ebc3 : gold, 0, true);
         if (urban && k < 0 && id !== 'GA') {
           block(p, x - 1.02, -p.y * 0.5 - 1, 2.54, p.y + 2.1, 4.67, 0x756859, 0, false, grade);
-          if (i % 4 === 0 && i % 16 !== 0) tree(p, -9.08);
+          if (i % 5 === 0 && i % 15 !== 0) tree(p, -9.26);
+          if (i % 4 !== 0)
+            for (let n = 0; n < 3; n++) {
+              const salt = offset(p, n * 1.27 - 1.6, -9.26) as Sample;
+              salt.a += n * 2.137;
+              block(salt, 0, 0.28, 2.36, 1.43 + rand(), 1, 0x647e3d, 0.2, false, 0.15, leaf);
+            }
           for (let j = 0; j < 2; j++)
             block(
               offset(p, j * 2) as Sample,
@@ -543,7 +584,7 @@ export function world(scene: T.Scene) {
     cells.push(mesh);
   }
   return (x: number, y: number, z: number, range: number) => {
-    hills.position.set(x * 0.924 + 90, y * 0.38, -z * 0.924 + 31);
+    hills.position.set(x * 0.964 + 48, y * 0.25, -z * 0.964 + 18);
     for (const m of cells) {
       const b = m.boundingSphere!;
       m.visible = Math.hypot(x - b.center.x, z + b.center.z) < range + b.radius;

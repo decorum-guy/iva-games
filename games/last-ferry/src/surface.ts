@@ -5,7 +5,7 @@ export function surface(scene: T.Scene) {
   const clock = { value: 0 },
     quality = { value: 1 },
     light = { value: 1 };
-  const glint = { value: new T.Vector3(0.63, 0.31, -0.72).normalize() };
+  const glint = { value: new T.Vector3(-0.55, 0.28, -0.79).normalize() };
   const fleet = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const fittings = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const target = () =>
@@ -42,7 +42,7 @@ export function surface(scene: T.Scene) {
  void main(){
  vec3 dir=normalize(v);float h=max(0.,dir.y);
  float d=length(dir-glint);
- vec3 col=mix(vec3(1.19,.92,.68),vec3(.22,.45,.73),smoothstep(-.035,.42,h));
+ vec3 col=mix(vec3(1.15,.877,.623),vec3(.22,.45,.73),smoothstep(-.035,.42,h));
  col=mix(col,vec3(.046,.16,.35),smoothstep(.34,.91,h));
  vec2 p=dir.xz/max(.09,h+.075);
  float cloud=0.,power=.53;
@@ -52,7 +52,7 @@ export function surface(scene: T.Scene) {
   power*=.52;
  }
  col=mix(col,vec3(1.13,.98,.85)+cloud*.24,smoothstep(.02,.59,cloud)*smoothstep(.02,.18,h)*.75);
- col+=vec3(1.,.65,.35)*(.104/(d+.04)+10.*(1.-smoothstep(.011,.016,d)));
+ col+=vec3(1.,.65,.35)*(.163/(d+.047)+10.*(1.-smoothstep(.011,.016,d)));
  gl_FragColor=vec4(mix(vec3(.52,.67,.78),col,art),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -88,13 +88,13 @@ export function surface(scene: T.Scene) {
  vec2 uv=clip.xy/clip.w*.5+.5;
  vec2 shift=(mat3(viewMatrix)*vec3(slope.x,0.,slope.y)).xy;
  shift.y+=dot(eye.xz,slope);
- uv+=shift*vec2(.23,.44)*smoothstep(0.,.05,min(uv.y,1.-uv.y));
- float blur=.6+smoothstep(15.,180.,reach)*1.65;
+ uv+=shift*vec2(.17,.25)*smoothstep(0.,.05,min(uv.y,1.-uv.y));
+ float blur=.96+smoothstep(15.,180.,reach)*1.85;
  vec3 r=textureLod(reflection,clamp(uv,.004,.996),blur).rgb;
  float fresnel=.021+.979*pow(1.-clamp(dot(n,eye),.0,1.),5.);
- vec3 ocean=mix(vec3(.018,.124,.153),vec3(.032,.074,.12),smoothstep(10.,90.,reach));
- float shine=pow(max(0.,dot(reflect(-eye,n),glint)),185.);
- vec3 col=mix(ocean,r,.15+.77*fresnel)+vec3(1.,.66,.31)*shine*1.85;
+ vec3 ocean=mix(vec3(.019,.091,.104),vec3(.026,.072,.094),smoothstep(10.,90.,reach));
+ float shine=pow(max(0.,dot(reflect(-eye,n),glint)),138.);
+ vec3 col=mix(ocean,r,.08+.74*fresnel)+vec3(1.,.66,.31)*shine*1.85;
  col+=vec3(.32,.56,.6)*dot(slope,vec2(.2,.6));
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
@@ -160,18 +160,18 @@ export function surface(scene: T.Scene) {
  float fine=1.-smoothstep(.008,.049,footprint);
  float noiseFine=(grain(lane.yx*62.)-.5)*fine;
  float stain=grain(lane.yx*vec2(.78,.16));
- float wet=clamp(lane.w*(.54+.83*stain+.14*noiseFine),0.,1.);
+ float wet=clamp(lane.w*(.51+.94*stain+.12*noiseFine),0.,1.);
  float grit=grain(lane.yx*8.1)-.5;
  float tar=grain(lane.yx*vec2(3.4,.074));
  float aged=grain(lane.yx*vec2(.36,.079));
- vec3 stone=mix(vec3(.084,.083,.083),vec3(.171,.155,.132),smoothstep(779.,805.,s));
+ vec3 stone=mix(vec3(.071,.076,.077),vec3(.171,.155,.132),smoothstep(779.,805.,s));
  stone*=.56+noiseFine*.68+stain*.39+grit*.23+tar*.19+aged*.24;
  float repair=max(abs(x-2.6*sin(floor(s/24.)*7.))-.98,abs(mod(s,24.)-14.)-2.8)+grit*.071;
  stone*=.72+.28*smoothstep(-.021,.027+footprint,repair);
  float crack=abs(mod(x+stain*.11+grit*.023,3.79)-1.94);
- stone*=.66+.34*smoothstep(.003,.029+footprint,crack);
+ stone*=.78+.22*smoothstep(.003,.029+footprint,crack);
  float tracks=abs(mod(x,3.8)-1.9);
- stone*=.84+.16*smoothstep(.05,.47,abs(tracks-.78));
+ stone*=.91+.09*smoothstep(.05,.47,abs(tracks-.78));
  float aa=max(.005,fwidth(edge)*.77);
  float line=1.-smoothstep(.068-aa,.068+aa,abs(edge-.62));
  float dash=(1.-smoothstep(.063-aa,.063+aa,abs(x)))*(1.-smoothstep(2.9,3.1,mod(s,8.)));
@@ -191,11 +191,13 @@ export function surface(scene: T.Scene) {
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nroughnessFactor=.85-.51*wet;',
+          '#include <roughnessmap_fragment>\nroughnessFactor=.78-.063*tar-.437*wet+.058*grit;',
         )
         .replace(
           '#include <opaque_fragment>',
           `
+ float fres=pow(1.-clamp(normalize(cameraPosition-wp).y,0.,1.),5.);
+ outgoingLight+=vec3(.026,.036,.055)*fres*(.4+.7*stain);
  if(wet>.01){
  vec4 clip=wetVP*vec4(wp,1.);
  vec2 uv=clip.xy/max(clip.w,.01)*.5+.5;
@@ -212,7 +214,7 @@ export function surface(scene: T.Scene) {
   float tyres=1.-smoothstep(.08,.42,length(abs(local)-dims.xy));
   outgoingLight*=1.-.94*max(ao,tyres);
   vec2 plume=vec2(abs(local.x)-dims.z,local.y-dims.y-.92);
-  outgoingLight+=vec3(.37,.113,.037)*dims.w*exp(-dot(plume*vec2(2.9,1.6),plume*vec2(2.9,1.6)));
+  outgoingLight+=vec3(.041,.014,.006)*dims.w*exp(-dot(plume*vec2(3.82,2.66),plume*vec2(3.82,2.66)));
   if(i==0){
     float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
     outgoingLight+=vec3(.034,.028,.022)*beam;
