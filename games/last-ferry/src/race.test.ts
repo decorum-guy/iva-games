@@ -95,6 +95,22 @@ describe('The quay',()=>{
    step(q,gas)
    expect(q).toEqual(last)
  })
+ it('waits for the rear corner on an oblique approach, then admits the car',()=>{
+   const q={...start(),s:1102.05,v:24,side:4.5,yaw:.18,gear:4,rpm:4600,t:40}
+   step(q,gas)
+   expect(q.result).toBe(0)
+   step(q,gas)
+   expect(q.result).toBe(1)
+   expect(q.finish).toBeGreaterThan(40+H)
+   expect(q.finish).toBeLessThan(40+2*H)
+ })
+ it('rejects a last-second swerve at the rear crossing even with time left',()=>{
+   const q={...start(),s:1102.28,v:24,side:7,yaw:.3,gear:4,rpm:4600,t:40}
+   step(q,gas)
+   expect(q.result).toBe(-1)
+   expect(q.finish).toBe(0)
+   expect(rampAngle(q,3)).toBe(0)
+ })
 })
 
 describe('Inline four, 720 degrees',()=>{

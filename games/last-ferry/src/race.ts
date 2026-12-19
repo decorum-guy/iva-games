@@ -45,10 +45,13 @@ export type Input={gas:boolean,brake:boolean,turn:number}
 // Safety interlock. A stopped car straddling the lip keeps the actuator off.
 export const rampAngle=(q:State,elapsed:number)=>q.result<0&&q.s<RAMP-2.4?smooth((elapsed-.23)/2.55):0
 export const crossing=(a:number,b:number,mark:number)=>a<mark&&b>=mark?(mark-a)/(b-a):null
-export function finishTime(prev:number,next:number,t:number,x:number,yaw:number){
- const half=HALF*Math.cos(yaw)+.99*Math.abs(Math.sin(yaw))
- const f=crossing(prev,next,RAMP+half)
- if(f===null||Math.abs(x)+.99*Math.cos(yaw)+HALF*Math.abs(Math.sin(yaw))>WIDTH+1e-8||Math.abs(yaw)>.24)return 0
+export const rear=(s:number,yaw:number)=>s-(HALF*Math.cos(yaw)+.99*Math.abs(Math.sin(yaw)))
+export function finishTime(prev:number,next:number,t:number,x:number,yaw:number,prevX=x,prevYaw=yaw){
+ const f=crossing(rear(prev,prevYaw),rear(next,yaw),RAMP)
+ if(f===null||next<=prev)return 0
+ const angle=mix(prevYaw,yaw,f)
+ const edge=Math.abs(mix(prevX,x,f))+.99*Math.cos(angle)+HALF*Math.abs(Math.sin(angle))
+ if(edge>WIDTH+1e-8||Math.abs(angle)>.24)return 0
  const when=t+H*f
  return when<=LIMIT+1e-9?Math.min(when,LIMIT):0
 }
@@ -123,8 +126,8 @@ export function step(q:State,i:Input){
  }
  q.metal=clamp((q.s-RAMP+1.31)/2.62)
  q.warning=q.t+H>=LIMIT-5
- q.finish=finishTime(s,q.s,q.t,q.x,q.yaw)
+ q.finish=finishTime(s,q.s,q.t,q.x,q.yaw,x,yaw)
  q.t+=H
  if(q.finish)q.result=1
- else if(q.t>=LIMIT-1e-9||q.s>RAMP+HALF+.1)q.result=-1
+ else if(q.t>=LIMIT-1e-9||rear(q.s,q.yaw)>=RAMP)q.result=-1
 }
