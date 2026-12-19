@@ -5,6 +5,7 @@ import "./room-stage.css";
 
 type Pair = [string, string];
 const themes: Record<string, { roster: Pair; heading: Pair; start: Pair }> = {
+  "gold-vein": { roster: ["Бурильщики", "Drillers"], heading: ["Перед спуском", "At the lift"], start: ["Начать смену", "Start shift"] },
   "nightline": { roster: ["Компании", "Companies"], heading: ["Ночная смена", "Night shift"], start: ["Отправить поезда", "Dispatch trains"] },
   "hungry-house": { roster: ["Гости", "Guests"], heading: ["На пороге дома", "At the doorstep"], start: ["Войти в дом", "Enter the house"] },
   "carry-on": { roster: ["Пассажиры", "Passengers"], heading: ["Посадка открыта", "Now boarding"], start: ["Начать посадку", "Start boarding"] },

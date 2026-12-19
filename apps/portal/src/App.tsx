@@ -70,6 +70,7 @@ const HotelSettingsFields = lazy(() => import("./HotelSettings"));
 const DistrictPanel = lazy(() => import("./District").then(module => ({ default: module.DistrictPanel })));
 
 const TerritorialMatch = lazy(() => import("./TerritorialDistrict").then(module => ({ default: module.TerritorialMatch })));
+const Vein = lazy(() => import('@iva-games/gold-vein/client'));
 const Tidebreak = lazy(() => import("./TidebreakRoom"));
 const Atelier = lazy(() => import("./Atelier"));
 const BubbleLoot = lazy(() => import("@iva-games/bubble-loot/client"));
@@ -183,7 +184,7 @@ export default function App({seed}:{seed?:Seed}) {
     const district = url.pathname === "/games" && url.searchParams.get("new") === "district";
     const requested = url.searchParams.get("game");
     const forpost = route.page === "rooms" && !route.roomId && requested === "forpost" && games.some(game => game.gameId === requested && game.status === "available");
-    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "walking-crowns" || requested === "monster-view" || isAtelier(requested) || requested === "bubble-loot" || requested === "valet" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
+    if (district || requested === "shift" || forpost || (requested && (isParty(requested) || requested === "walking-crowns" || requested === "monster-view" || isAtelier(requested) || requested === "bubble-loot" || requested === "valet" || requested === "gold-vein" || requested === "tidebreak") && route.page === "rooms" && !route.roomId && gameForLink(games, requested)?.status === "available")) {
       setCreateGame(district ? "district" : requested!);
       url.searchParams.delete(district ? "new" : "game");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -539,7 +540,7 @@ export default function App({seed}:{seed?:Seed}) {
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLanguage: setLang }}>
-      {selectedRoom && !territorialMatch && !((isParty(selectedRoom.gameId) || selectedRoom.gameId === "walking-crowns" || isAtelier(selectedRoom.gameId) || selectedRoom.gameId === "bubble-loot") && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
+      {selectedRoom && !territorialMatch && !((isParty(selectedRoom.gameId) || selectedRoom.gameId === "walking-crowns" || isAtelier(selectedRoom.gameId) || selectedRoom.gameId === "bubble-loot" || selectedRoom.gameId === "gold-vein") && selectedRoom.matchId) && !selectedRoom.archived && user && ["lobby","playing","starting","finished"].includes(selectedRoom.state) &&
         <RoomTools lang={lang} game={selectedRoom.gameId} current={selectedRoom}/>}
       <div className={`portal ${user && !guestRoomId && !entrance && !cataloguePage && route.page !== "login" && route.page !== "join" && route.page !== "knock-first" ? "signed-in" : ""}`}>
         {!cataloguePage && (
@@ -1381,6 +1382,7 @@ function CreateRoom({
   const [knockSettings, setKnockSettings] = useState<KnockSettings>(knockRoomSettings({}));
   const [newsEffects, setNewsEffects] = useState(districtNewsEffects(undefined));
   const [roomRules, setRoomRules] = useState(() => districtRoomRules());
+  const [mineMode,setMineMode] = useState("rivals");
   const [tideTrack, setTideTrack] = useState(() => {
     const track = Number(new URL(location.href).searchParams.get("track"));
     return Number.isInteger(track) && track>=0 && track<tideTracks.ru.length ? track : 0;
@@ -1401,6 +1403,7 @@ function CreateRoom({
             capacity,
             title: title.trim() || t("Играем вместе", "Playing together"),
             ...(gameId === "knock-first" ? { settings: { ...knockSettings } } : {}),
+            ...(gameId === "gold-vein" ? { settings: { mode: mineMode } } : {}),
             ...(gameId === "tidebreak" ? { settings: { track: tideTrack } } : {}),
             ...(gameId === "walking-crowns" ? { settings: { changeValley } } : {}),
             ...(gameId === "grand-hotel" ? {settings:{...hotelSettings}} : {}),
@@ -1469,6 +1472,12 @@ function CreateRoom({
         {gameId === 'forpost' && <ForpostMapSelect value={forpostMap} onChange={setForpostMap} />}
         {gameId === "walking-crowns" && <label><input type="checkbox" checked={changeValley}
           onChange={event=>setChangeValley(event.target.checked)}/>{t("Менять долину при реванше", "Change valley on rematch")}</label>}
+        {gameId === "gold-vein" && <label>{t("Смена · 30 мин", "Shift · 30 min")}
+          <select value={mineMode} onChange={event=>setMineMode(event.target.value)}>
+            <option value="rivals">{t("Каждый за себя","Free for all")}</option>
+            <option value="crew">{t("Вместе против ботов","Together vs bots")}</option>
+            <option value="pairs">{t("Две команды через одного","Alternating teams")}</option>
+          </select></label>}
         {gameId === "tidebreak" && <label>{t("Трасса", "Track")}
           <select value={tideTrack} onChange={e => setTideTrack(Number(e.target.value))}>
             {tideTracks[lang].map((name,i) => <option key={i} value={i}>{name}</option>)}
@@ -1660,6 +1669,12 @@ function RoomDetail({
         confirm: vote,
       }}/></Suspense>;
   }
+  if (room.gameId === "gold-vein" && room.matchId && ["playing","finished"].includes(room.state)) {
+    return <Suspense fallback={<span className="spinner"/>}><Vein key={room.matchId} lang={lang}
+      connection={{roomId:room.roomId,matchId:room.matchId,finished:room.state==="finished",
+        fetchResult:async()=> (await request<{view:Awaited<ReturnType<NonNullable<React.ComponentProps<typeof Vein>["connection"]>["fetchResult"]>>}>("/rooms/"+room.roomId+"/match")).view}}
+      resultActions={resultActions} rooms={language=><RoomTools inline lang={language} game="gold-vein" current={room}/>}/></Suspense>;
+  }
   if (room.gameId === "tidebreak") {
     return <Suspense fallback={<span className="spinner"/>}>
       <Tidebreak key={room.roomId} initial={room} playerId={user.playerId} locale={lang} />
@@ -1713,6 +1728,10 @@ function RoomDetail({
           </button>
         )}
       </div>
+      {lobby && room.gameId==="gold-vein" && <p>{room.settings.mode==="crew"
+        ? t("Общая добыча против ботов. Если их не добавить, соперники появятся при старте.", "Shared haul vs bots. If none are added, opponents join at launch.")
+        : room.settings.mode==="pairs" ? t("Команды по порядку в списке. Первый с третьим и пятым, второй с четвёртым и шестым.", "Teams by list order. First, third and fifth vs second, fourth and sixth.")
+        : t("Каждый за себя. Доставьте больше всех за 30 минут.", "Free for all. Bank the most in 30 minutes.")}</p>}
       {lobby && room.rulesVersion === TERRITORY_RULES && <div className="room-tutorial-entry">
         <a className="button secondary small" href={practiceLink(room.roomId)}>{t("Обучение", "Tutorial")}</a>
       </div>}
