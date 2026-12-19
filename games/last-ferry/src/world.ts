@@ -345,6 +345,7 @@ export function world(scene: T.Scene) {
   const steel = 0x364352,
     gold = 0xffb531;
   for (const [id, r] of Object.entries(city.roads)) {
+    let quayStarted = false;
     const urban = ['AB', 'GA', 'FG', 'HG'].includes(id);
     const wild = ['CD', 'DE', 'EJ', 'CJ'].includes(id);
     for (let s = 2, i = 0; s < r.length; s += 4, i++) {
@@ -456,6 +457,23 @@ export function world(scene: T.Scene) {
             }
           }
           block(p, 16 * k, -0.75, 16, 1.41, 4.7, wild ? 0x534e32 : 0x957e6b, 0, false, grade);
+          // The west quay meets the open channel at G. Carry the promenade
+          // down to the water and wrap the coping around the exposed end.
+          if (id === 'GA' && k < 0) {
+            block(p, -16, -p.y / 2 - 1, 15.86, p.y + 1.5, 4.43, 0x625d54, 0, false, grade);
+            if (!quayStarted) {
+              quayStarted = true;
+              const end = offset(p, -2.35) as Sample;
+              block(end, -16, -0.19, 16.2, 0.33, 0.63, 0xb19e83);
+              block(end, -16, -p.y + 0.33, 16.2, 1.2, 0.62, 0x3e3931);
+              for (let post = 0; post < 8; post++) {
+                const d = -8.78 - post * 2.05;
+                block(end, d, -p.y / 2, 0.42, p.y + 0.11, 0.58, 0x837766);
+                block(end, d, 0.51, 0.08, 1.14, 0.11, steel);
+              }
+              for (const y of [0.38, 0.71, 1.05]) block(end, -16, y, 14.7, 0.07, 0.09, steel);
+            }
+          }
           if (urban && i % 6 === 0 && clear(33)) {
             const floors = 3 + Math.floor(rand() ** 2 * 6),
               h = floors * 3.23 + 3.4;
@@ -469,6 +487,11 @@ export function world(scene: T.Scene) {
               block(offset(p, d) as Sample, k * (line + 6), h + 1.1, 1, 3.7, 1.3, 0x74554a);
             for (const sign of [-1, 1]) {
               const side = offset(p, sign * 10.14) as Sample;
+              if (id === 'GA') {
+                block(side, k * (line + 8), 1.49, 14.29, 2.46, 0.24, 0x435563, 0, false, 0, pane);
+                block(side, k * (line + 8), 2.91, 15.76, 0.24, 1.04, 0xb2997a);
+                block(side, k * (line + 8), 0.14, 15.76, 0.32, 0.79, 0x605646);
+              }
               for (let f = 1; f <= floors; f++) {
                 const y = 1.57 + f * 3.23;
                 block(side, k * (line + 8), y, 13.8, 1.87, 0.27, 0x324250, 0, false, 0, pane);
