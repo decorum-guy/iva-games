@@ -18,9 +18,9 @@ export function view(canvas: HTMLCanvasElement) {
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
-  scene.fog = new T.FogExp2(art ? 0xa7b0b4 : 0xbad2df, 0.00233);
-  const sun = new T.DirectionalLight(art ? 0xffe4bf : 0xffffff, art ? 4.64 : 1.75);
-  const fill = new T.HemisphereLight(art ? 0xcbdfff : 0xffffff, 0x8e816b, art ? 1.19 : 1.72);
+  scene.fog = new T.FogExp2(art ? 0xa2b4c8 : 0xbad2df, 0.00208);
+  const sun = new T.DirectionalLight(art ? 0xffdbac : 0xffffff, art ? 6.46 : 1.75);
+  const fill = new T.HemisphereLight(art ? 0xc0dbff : 0xffffff, 0x8e7e6a, art ? 1.19 : 1.72);
   scene.add(sun, sun.target, fill);
   const bounce = new T.DirectionalLight(0xffdaca, 0.24);
   bounce.position.set(-3, 5, 6);
@@ -55,14 +55,46 @@ export function view(canvas: HTMLCanvasElement) {
   let face = 0;
   // Join successive rear contact patches in world space, including during a slide.
   const rubber = new T.MeshBasicMaterial({
-    color: 0x16202a,
+    color: 0x121417,
+    vertexColors: true,
     transparent: true,
-    opacity: 0.38,
     depthWrite: false,
     side: T.DoubleSide,
   });
+  // Scuff the shoulder of each band and cut grooves across it. Use
+  // world coordinates so the marks stay put as the camera moves.
+  rubber.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute float crossTyre; varying float across; varying vec2 ground;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n across=crossTyre;ground=position.xz;',
+      );
+    shader.fragmentShader =
+      'varying float across; varying vec2 ground;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      float pixel=max(.01,fwidth(across));
+      float rib=abs(fract(across*4.+.5)-.5);
+      float worn=smoothstep(.04,.17,rib);
+      float fleck=fract(52.982*fract(dot(floor(ground*38.),vec2(.06711,.00584))));
+      float rough=1.-smoothstep(.07,.20,length(fwidth(ground)));
+      float edge=min(across,1.-across);
+      diffuseColor.a*=smoothstep(.0,.13+pixel,edge+.07*(fleck-.5)*rough);
+      diffuseColor.a*=mix(.9,.64+.34*worn,1.-smoothstep(.03,.15,pixel))*(.88+.43*(fleck-.5)*rough);
+      `,
+      );
+  };
   const stripe = new T.BufferGeometry();
+  const across = new Float32Array(120 * 6);
+  for (let i = 0; i < 120; i++) across.set([0, 1, 0, 1, 0, 1], i * 6);
+  stripe.setAttribute('crossTyre', new T.BufferAttribute(across, 1));
   const marks = new T.BufferAttribute(new Float32Array(120 * 6 * 3), 3);
+  const density = new T.BufferAttribute(new Float32Array(120 * 6 * 4), 4);
+  const weight = [0, 0];
+  stripe.setAttribute('color', density);
   stripe.setAttribute('position', marks);
   stripe.setDrawRange(0, 0);
   const tracks = new T.Mesh(stripe, rubber);
@@ -89,7 +121,7 @@ export function view(canvas: HTMLCanvasElement) {
   }
   const marker = new T.Group();
   scene.add(marker);
-  const mint = new T.MeshBasicMaterial({ color: 0x59ffea }),
+  const amber = new T.MeshBasicMaterial({ color: 0xffc465, toneMapped: false }),
     ink = new T.MeshStandardMaterial({ color: 0x142236 });
   const gate = new T.Group();
   marker.add(gate);
@@ -101,8 +133,10 @@ export function view(canvas: HTMLCanvasElement) {
   }
   for (const sign of [-1, 1]) {
     box(gate, 0.2, 5, 0.26, ink, sign * 7.81, 2.5);
-    box(gate, 0.24, 4, 0.3, mint, sign * 7.81, 3);
-    box(gate, 2.25, 0.22, 0.26, mint, sign * 6.82, 5).rotation.z = sign * 0.23;
+    box(gate, 0.08, 3.86, 0.29, amber, sign * 7.77, 3.03);
+    for (let i = 0; i < 3; i++) box(gate, 0.205, 0.12, 0.27, amber, sign * 7.81, 0.32 + i * 0.27);
+    box(gate, 2.25, 0.27, 0.26, ink, sign * 6.82, 5).rotation.z = sign * 0.23;
+    box(gate, 2.15, 0.1, 0.29, amber, sign * 6.82, 4.97).rotation.z = sign * 0.23;
   }
   const finish = new T.Group();
   gate.add(finish);
@@ -114,7 +148,7 @@ export function view(canvas: HTMLCanvasElement) {
   const route = Array.from({ length: 26 }, () => {
     const g = new T.Group();
     marker.add(g);
-    for (const k of [-1, 1]) box(g, 0.23, 0.032, 1.51, mint, k * 0.53, 0).rotation.y = k * 0.83;
+    for (const k of [-1, 1]) box(g, 0.18, 0.016, 1.51, amber, k * 0.53, 0).rotation.y = k * 0.83;
     return g;
   });
   const nitro = new T.MeshBasicMaterial({ color: 0x64dcff });
@@ -131,6 +165,7 @@ export function view(canvas: HTMLCanvasElement) {
     o.rotation.y = -p.a;
   }
   let heading = 0,
+    kick = 0,
     scale = 1,
     slow = 0,
     fast = 0,
@@ -181,7 +216,10 @@ export function view(canvas: HTMLCanvasElement) {
       const delta = clamp(angle(ahead.a + (sign < 0 ? Math.PI : 0) - a), -0.6, 0.6);
       const dir = a + Math.atan2(p.side, Math.max(6, p.v)) * 0.38 + delta * 0.28;
       heading = hard || reset ? a : heading + angle(dir - heading) * (1 - Math.exp(-dt * 9));
-      const kick = reduced ? 0 : clamp(q.boost * 2) * clamp((2.45 - q.boost) * 6);
+      // Cutting the valve is immediate. The chase camera settles over
+      // several frames even when resuming a partially used bottle.
+      if (reset || reduced || garage) kick = 0;
+      else kick += (clamp(q.boost * 3) - kick) * (1 - Math.exp(-dt * (q.boost ? 15 : 9)));
       const range = 5.69 + narrow * 2.86 + kick * 0.29;
       const rise = 2.24 + narrow * 1.9;
       const look = hard ? a : heading + delta * 0.31;
@@ -238,6 +276,7 @@ export function view(canvas: HTMLCanvasElement) {
           const m = model(v.id, v === studio ? q.model : v.model);
           const hot = m.update(v, dist(v, p), r.time, reduced);
           const spec = specs[v === studio ? q.model : v.model];
+          land.brakes.value[v.id] = +v.brake;
           land.fleet.value[v.id].set(v.x, -v.z, Math.cos(v.a), Math.sin(v.a));
           land.fittings.value[v.id].set(spec.width * 0.408, spec.base * 0.5, Math.abs(m.exhausts[0][0]), hot);
           return m;
@@ -283,12 +322,13 @@ export function view(canvas: HTMLCanvasElement) {
         lamp.position.set(v.x, v.y + 6.44, -v.z);
         lamp.intensity = inside * weight * 83;
       });
-      fill.intensity = (art ? 1.23 : 1.72) - 0.38 * inside;
-      renderer.toneMappingExposure = 1.18 + 0.22 * inside;
+      fill.intensity = (art ? 1.31 : 1.72) - 0.38 * inside;
+      renderer.toneMappingExposure = 1.24 + 0.16 * inside;
       land.clock.value = garage ? land.clock.value + dt : r.time;
 
       if (reset) {
         stripe.setDrawRange(0, 0);
+        weight.fill(0);
         trackIndex = 0;
         previousS = -10;
       }
@@ -298,22 +338,33 @@ export function view(canvas: HTMLCanvasElement) {
           const w = wheel(q, j);
           const prior = (j - 2) * 2;
           const first = trackIndex * 6;
+          // A locked rear tyre leaves rubber on dry asphalt but wipes a
+          // dark, narrower trail on wet stretches. Fade at both ends.
+          const lock = q.lock * clamp((q.v - 1) / 7);
+          const strength = Math.max(0.39 * clamp(w.wet * 1.6), lock * (0.48 - 0.21 * w.wet));
+          const begin = weight[j - 2];
+          const seam = traveled > 2 || reset || !begin;
           for (const side of [0, 1]) {
             const old = previous[prior + side];
-            const d = side ? 0.104 : -0.104;
+            const d = (side ? 1 : -1) * (0.093 + 0.027 * lock);
             const patch = offset(w, 0, d);
             contact.set(patch.x, w.y + 0.03, -patch.z);
-            if (w.wet < 0.15 || traveled > 2 || reset) old.copy(contact);
+            if (seam) old.copy(contact);
+            density.setXYZW(first + side, 1, 1, 1, seam ? 0 : begin);
+            density.setXYZW(first + 2 + side, 1, 1, 1, strength);
             marks.setXYZ(first + side, old.x, old.y, old.z);
             marks.setXYZ(first + 2 + side, contact.x, contact.y, contact.z);
             old.copy(contact);
           }
+          weight[j - 2] = strength;
+          density.copyAt(first + 4, density, first + 2);
+          density.copyAt(first + 5, density, first + 1);
           marks.copyAt(first + 4, marks, first + 2);
           marks.copyAt(first + 5, marks, first + 1);
           stripe.setDrawRange(0, Math.max(stripe.drawRange.count, first + 6));
           trackIndex = (trackIndex + 1) % 120;
         }
-        marks.needsUpdate = true;
+        density.needsUpdate = marks.needsUpdate = true;
         previousS = q.s;
         lastPos = { x: q.x, z: q.z };
       }

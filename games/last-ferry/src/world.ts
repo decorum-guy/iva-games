@@ -281,7 +281,33 @@ export function world(scene: T.Scene, field: T.Texture) {
     const c = [0x9c8376, 0x9f9487, 0x796d65, 0xb4a493][Math.abs(i) % 4];
     block(base, 0, h / 2 - 4, 20, h, 17, c);
     block(base, 0, h - 4, 21, 0.84, 18, 0x514a47);
-    block(base, 0, h - 2.5, 11, 3, 10, 0x504e51);
+    // Setbacks, roof plant, terrace parapets and a darker quay wall
+    // break up the repeating apartment silhouettes across the bay.
+    const variant = Math.abs(i) % 5;
+    const inset = offset(base, 3 * Math.sin(i * 1.93), variant - 2) as Sample;
+    block(inset, 0, h - 2.5, 8 + variant, 3, 6 + variant, 0x504e51);
+    block(base, 14, -3.09, 6, 1.86, 20.25, 0x544d46);
+    block(base, 16.8, -2.13, 0.52, 0.31, 20.3, 0xb7a899);
+    for (const k of [-1, 1]) {
+      block(base, k * 9.68, h - 3.36, 0.32, 0.94, 16.9, 0x897a68);
+      block(offset(base, k * 7) as Sample, 16.89, -3.04, 0.55, 2.4, 0.51, 0x35312d);
+    }
+    if (variant === 2 || variant === 4) {
+      block(inset, 0, h - 0.27, 8.5 + variant, 1.89, 7 + variant, 0x424f5a, 0, false, 0, pane);
+      block(inset, 0, h + 0.76, 10 + variant, 0.33, 9 + variant, 0xbfae91);
+    }
+    if (variant === 3) {
+      block(inset, -1, h + 2, 0.28, 8, 0.28, 0x454143);
+      block(inset, -1, h + 6.1, 0.44, 0.45, 0.44, 0xff3622, 0, true);
+    }
+    if (variant % 2 === 0) {
+      for (const k of [-1, 1])
+        block(offset(base, k * 5.7) as Sample, 11.31, h / 2 - 3, 0.95, h - 1, 1.22, 0xc0ad96);
+    } else
+      for (let j = 2; j < h - 6; j += 6.8) {
+        block(base, 11.38, j, 2.8, 0.24, 16.65, 0x9d8b72);
+        block(base, 12.62, j + 0.68, 0.21, 1.12, 16.14, 0x344653, 0, false, 0, pane);
+      }
     for (let j = 0; j < h - 5; j += 3.4) {
       block(base, 10.1, j, 1, 1.93, 16.5, 0x39454f, 0, false, 0, pane);
       block(base, 10.6, j - 1.21, 1.7, 0.29, 17, 0xb8a88d);
@@ -291,6 +317,46 @@ export function world(scene: T.Scene, field: T.Texture) {
         if (rand() < 0.17)
           block(offset(bay, 1.28) as Sample, 10.61, j, 0.15, 1.6, 1.9, 0xc78c54, 0, false, 0, pane);
       }
+    }
+  }
+  // A marina at water level on the far side of the inlet. Hull
+  // cross-sections taper towards the bow and keel, shared by every berth.
+  const hull = new T.BoxGeometry(1, 1, 1, 1, 1, 9);
+  const pos = hull.getAttribute('position');
+  for (let j = 0; j < pos.count; j++) {
+    const z = pos.getZ(j),
+      y = pos.getY(j);
+    const taper = 1 - 0.86 * Math.pow(z + 0.5, 3.8) - 0.13 * Math.pow(0.5 - z, 3);
+    pos.setXYZ(j, pos.getX(j) * taper * (0.83 + 0.34 * y), y + 0.51 * z * z, z);
+  }
+  hull.computeVertexNormals();
+  for (let j = 0; j < 8; j++) {
+    const quay = offset(pier, j * 42 - 114, -184 + Math.sin(j * 0.72) * 21) as Sample;
+    block(quay, 0, -4.75, 2.2, 0.7, 36, 0x635444);
+    for (const k of [-1, 1]) {
+      const slip = offset(quay, k * 8, k * 6.9) as Sample;
+      const boat = { ...slip, a: quay.a + 0.27 * Math.sin(j + k * 0.87) };
+      const length = 11.4 + 1.9 * Math.sin(j * 1.2 + k);
+      const mast = length * (1.12 + 0.2 * Math.cos(j - k));
+      block(boat, 0, -4.69, 3.24, 1.19, length, (j + k) % 3 ? 0xece7da : 0x254558, 0, false, 0, hull);
+      block(boat, 0, -3.92, 2.11, 0.65, 4.14, 0xe5e2d7);
+      block(boat, 0, -3.73, 2.18, 0.25, 3.22, 0x1e3944);
+      block(boat, 0, -3.68 + mast * 0.5, 0.135, mast, 0.135, 0xc6beb1);
+      block(boat, 0, -3.68 + mast * 0.64, 2.88, 0.085, 0.12, 0xc6beb1);
+      block(offset(boat, -2.14) as Sample, 0, -2.69, 0.32, 0.36, 4.56, j % 3 ? 0x2a3943 : 0x884735);
+      for (const d of [-1, 1])
+        block(
+          offset(boat, d * length * 0.216) as Sample,
+          0,
+          -4.1 + mast * 0.48,
+          0.067,
+          mast * 1.05,
+          0.067,
+          0x645e55,
+          0,
+          false,
+          d * 0.36,
+        );
     }
   }
   // A sunset observation wheel. Spokes and gondolas share the same hub.

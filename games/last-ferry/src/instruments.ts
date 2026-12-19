@@ -1,3 +1,4 @@
+import { cluster } from './dial';
 import { angle, at, city, clamp, dist, relative, type Path, type Sample, type XY } from './roads';
 import { order, place, specs, type Race } from './race';
 export const clock = (sec: number) =>
@@ -110,12 +111,27 @@ export function chart(el: HTMLCanvasElement) {
   return {
     draw(r: Race, full = false) {
       ctx.clearRect(0, 0, w, h);
-      for (const road of Object.values(city.roads)) stroke(road, '#657389', 7);
+      ctx.save();
+      const f = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      f.addColorStop(0, '#ffffff2e');
+      f.addColorStop(1, '#ffffff00');
+      ctx.fillStyle = f;
+      for (let x = 0; x < w; x += 32) for (let y = 0; y < h; y += 32) ctx.fillRect(x, y, 3, 3);
+      ctx.lineCap = 'round';
+      for (const road of Object.values(city.roads)) stroke(road, '#85919e83', 5);
       const line = full ? r.nav : r.route.lap;
-      if (line) stroke(line, '#61ffdc', 11);
+      if (line) {
+        ctx.shadowColor = '#ff973850';
+        ctx.shadowBlur = 23;
+        stroke(line, '#ffc075', 11);
+        ctx.shadowBlur = 0;
+        stroke(line, '#ffe7c0', 4);
+      }
       for (const i of r.items) if (i.owner < 0) dot(i, '#56baff', 9);
       if (full && r.goal) dot(r.goal, '#ff874f', 13);
-      dot(r.grid[0], '#fff', 14);
+      dot(r.grid[0], '#121719', 20);
+      dot(r.grid[0], '#fff', 13);
+      ctx.restore();
     },
     pick(x: number, y: number) {
       const rect = el.getBoundingClientRect();
@@ -137,10 +153,31 @@ export function chart(el: HTMLCanvasElement) {
     },
   };
 }
+// Estimate the entry speed of the tightest upcoming bend. The distance
+// budget includes time to lift and brake, then leaves grip for steering.
+export function corner(path: Path, s: number, r: Race, direction = 1) {
+  const q = r.grid[0],
+    spec = specs[q.model];
+  if (q.v < 16) return;
+  const wet = q.wet.reduce((a, b) => a + b, 0) / 4;
+  const grip = spec.grip * (1 - 0.23 * wet) * 0.79;
+  let speed = Infinity;
+  const reach = Math.min(295, (direction > 0 ? path.length - s : s) - 9);
+  for (let d = 12; d < reach; d += 8) {
+    const atDistance = s + direction * d;
+    const curve = Math.abs(angle(at(path, atDistance + 9).a - at(path, atDistance - 9).a)) / 18;
+    if (curve < 0.0033) continue;
+    const goal = Math.sqrt(grip / curve);
+    const stopDist = (q.v * q.v - goal * goal) / (2 * spec.stop * (1 - 0.23 * wet) * 0.83);
+    if (q.v > goal + 2 && d <= stopDist + 1.16 * q.v && goal < speed) speed = goal;
+  }
+  if (speed < Infinity) return Math.max(15, Math.floor((speed * 3.6) / 5) * 5);
+}
 export function instruments(el: HTMLCanvasElement) {
-  const c = el.getContext('2d')!;
-  const mint = '#69ffdf',
-    gold = '#ffb452',
+  const c = el.getContext('2d')!,
+    drawDial = cluster();
+  const amber = '#ffcb82',
+    gold = '#ffc278',
     white = '#fff';
   function text(
     s: string,
@@ -149,14 +186,20 @@ export function instruments(el: HTMLCanvasElement) {
     size: number,
     color = white,
     align: CanvasTextAlign = 'center',
+    weight = '700',
   ) {
-    c.font = 'italic 700 ' + size + 'px "Roboto Condensed",sans-serif';
+    c.font = weight + ' ' + size + 'px "Roboto Condensed",sans-serif';
     c.fillStyle = color;
     c.textAlign = align;
+    c.shadowColor = '#010509ef';
+    c.shadowBlur = 5;
+    c.shadowOffsetY = 1.5;
     c.fillText(s, x, y);
+    c.shadowBlur = 0;
+    c.shadowOffsetY = 0;
+    c.shadowColor = 'transparent';
   }
-  const dial = (p: number, r: number) => [Math.cos(p) * r, Math.sin(p) * r] as const;
-  const dot = (x: number, y: number, r: number, col: string) => {
+  const dot = (x: number, y: number, r: number, col: string | CanvasGradient) => {
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fillStyle = col;
@@ -166,6 +209,7 @@ export function instruments(el: HTMLCanvasElement) {
     const w = el.clientWidth,
       h = el.clientHeight,
       dpr = Math.min(2, devicePixelRatio);
+    if (!w || !h) return;
     if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
       el.width = Math.round(w * dpr);
       el.height = Math.round(h * dpr);
@@ -173,59 +217,40 @@ export function instruments(el: HTMLCanvasElement) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
     const q = r.grid[0],
-      spec = specs[q.model],
       isRace = r.mode === 'race',
       free = r.mode === 'free';
     const line = free ? r.nav : r.route.line,
       s = free ? 0 : q.s;
     const short = h < 500,
       small = w < 650;
-    const scale = Math.min(1.2, w / 820, h / 575) + (small && !short ? 0.21 : 0);
-    const margin = short ? 5 : 12,
-      rad = 88 * scale;
-    const bottom = h - (touch ? (short ? 79 : 94) : 42);
-    const center = bottom - rad;
-    c.save();
-    c.translate(w - rad - margin, center);
-    c.scale(scale, scale);
-    dot(0, 0, 88, '#071324e0');
-    c.lineWidth = 8;
-    const rpm = q.rpm / spec.limit;
-    for (let i = 0; i < 52; i++) {
-      const a = 2.48 + i * 0.087;
-      c.beginPath();
-      c.arc(0, 0, 79, a, a + 0.071);
-      c.strokeStyle = i >= 49 ? '#ff4531' : i / 52 <= rpm ? (q.boost ? mint : gold) : '#44505f';
-      c.stroke();
-      if (i % 6 === 0) {
-        c.beginPath();
-        c.moveTo(...dial(a, 68));
-        c.lineTo(...dial(a, 73));
-        c.strokeStyle = white;
-        c.lineWidth = 1.6;
-        c.stroke();
-        c.lineWidth = 8;
-      }
-    }
-    text(Math.round(q.v * 3.6).toString(), -7, 18, 59);
-    text('' + q.gear, 51, 12, 26, rpm > 0.92 ? '#ff6345' : gold);
-    text(en ? 'km/h' : 'км/ч', 0, 38, 16, '#bdcbd7');
-    text(Math.round(q.rpm / 100) * 100 + ' RPM', 0, -34, 15, rpm > 0.91 ? '#ff6441' : white);
-    for (let i = 0; i < 3; i++) {
-      c.fillStyle = i < q.charge ? mint : '#526572';
-      c.fillRect(-47 + 33 * i, 50, 29, 9);
-    }
-    if (q.boost) {
-      c.fillStyle = mint;
-      c.fillRect(-45, 65, (90 * q.boost) / 2.45, 4);
-    }
-    c.restore();
+    const tallPads = touch && w < 660 && h >= 500;
+    const margin = short ? 9 : small ? 12 : Math.min(36, Math.round(w * 0.024));
+    const rad = Math.max(47, Math.min(128, w * 0.104 + (small ? 13 : 0), h * 0.162));
+    const bottom = h - (touch ? (tallPads ? 141 : short ? 69 : 94) : short ? 37 : 48);
+    const center = bottom - rad,
+      scale = rad / 88;
+    drawDial(c, q, w - rad - margin, center, rad, en);
     c.save();
     const mapX = rad + margin;
     c.translate(mapX, center);
     c.scale(scale, scale);
-    dot(0, 0, 88, '#071324df');
+    const glass = c.createRadialGradient(-23, -53, 7, 0, 0, 91);
+    glass.addColorStop(0, '#25323bbb');
+    glass.addColorStop(0.63, '#0e161cbd');
+    glass.addColorStop(1, '#080c0ed7');
+    dot(0, 0, 87, glass);
+    c.strokeStyle = '#e7e5d773';
+    c.lineWidth = 0.76;
+    c.stroke();
     c.clip();
+    for (let i = 0; i < 60; i++) {
+      const a = (i * Math.PI) / 30;
+      c.beginPath();
+      c.arc(0, 0, 82, a - 0.005, a + 0.005);
+      c.lineWidth = i % 5 ? 2.1 : 5;
+      c.strokeStyle = i % 5 ? '#b8c2c954' : '#e5e9e9a1';
+      c.stroke();
+    }
     c.translate(0, 43);
     const zoom = 0.58 - clamp(q.v / 70) * 0.24;
     function render(path: Path, col: string, width: number, selected = false) {
@@ -251,9 +276,15 @@ export function instruments(el: HTMLCanvasElement) {
       c.strokeStyle = col;
       c.stroke();
     }
-    for (const rd of Object.values(city.roads)) render(rd, '#718198', 6);
-    render(city.roads[q.road.id], '#b1bbca', 6);
-    if (line) render(line, mint, 4, true);
+    for (const rd of Object.values(city.roads)) render(rd, '#89959b', 4);
+    render(city.roads[q.road.id], '#dde0de', 5);
+    if (line) {
+      c.shadowColor = '#ff82385e';
+      c.shadowBlur = 9;
+      render(line, amber, 5.5, true);
+      c.shadowBlur = 0;
+      render(line, '#fff0c8', 1.2, true);
+    }
     for (const i of r.items)
       if (i.owner < 0) {
         const v = relative(q, i);
@@ -337,50 +368,74 @@ export function instruments(el: HTMLCanvasElement) {
           ? 'Missed gate · R'
           : 'Пропуск ворот · R';
     if (free && r.arrived) cue = en ? 'Arrived' : 'На месте';
-    if (cue || remaining) {
-      const labelWidth = small ? 137 : 172;
-      const mid = Math.max(margin + labelWidth / 2, mapX);
-      const compact = small && !short && h < 680;
-      const top = compact ? (isRace || free ? margin + 57 : margin) : center - rad - (short ? 40 : 46);
-      c.fillStyle = q.wrong ? '#942d1e' : '#071324ed';
-      c.fillRect(mid - labelWidth / 2, top, labelWidth, short ? 41 : 47);
-      text(remaining, mid, top + (short ? 14 : 16), small ? 13 : 15, white);
-      text(cue, mid, top + (short ? 34 : 39), small ? 15 : 18, q.wrong ? white : mint);
+    const alert =
+      q.wrong || r.mode === 'lesson' || r.arrived
+        ? undefined
+        : line
+          ? corner(line, s, r)
+          : corner(city.roads[q.road.id], q.road.u, r, Math.cos(q.a - q.road.a) < 0 ? -1 : 1);
+    if (cue || remaining || alert) {
+      const compact = small && !short && h < 715;
+      const x = Math.max(alert ? (short ? 85 : small ? 93 : 119) : small ? 75 : 92, mapX),
+        y = compact ? 99 : center - rad - (short ? 12 : 17);
+      const entry = alert ? (en ? 'Brake to ' : 'Тормози до ') + alert + (en ? ' km/h' : ' км/ч') : cue;
+      const fail = q.wrong || !!alert;
+      c.save();
+      c.translate(x, y);
+      const bg = c.createLinearGradient(-94, 0, 94, 0);
+      bg.addColorStop(0, '#080e1100');
+      bg.addColorStop(0.5, '#080e11d1');
+      bg.addColorStop(1, '#080e1100');
+      c.fillStyle = bg;
+      c.fillRect(-94, -(short ? 34 : 43), 188, short ? 43 : 53);
+      text(
+        alert && cue ? cue : remaining,
+        0,
+        -(short ? 15 : 21),
+        small || short ? 12 : 15,
+        '#f1f3f5',
+        'center',
+        '500',
+      );
+      text(entry, 0, 2, short ? 14 : small ? 16 : 20, fail ? '#ffb890' : amber);
+      c.restore();
     }
     if (isRace) {
       const rank = place(r, q),
         list = order(r),
         ahead = list[rank === 1 ? 1 : rank - 2];
-      c.fillStyle = '#071324df';
-      c.fillRect(margin, margin, small ? 147 : 198, 53);
-      text(rank + '/7', margin + 29, margin + 36, 30, gold);
+      const tiny = small || short;
+      const y = tiny ? 8 : 20;
+      const x = margin;
+      text(String(rank), x, y + (tiny ? 32 : 47), tiny ? 39 : 58, white, 'left', 'italic 900');
+      text('/7', x + (tiny ? 22 : 34), y + (tiny ? 31 : 46), tiny ? 18 : 24, '#eeeeec', 'left', 'italic 800');
+      c.fillStyle = gold;
+      c.fillRect(x + (tiny ? 48 : 71), y + 5, 2, tiny ? 29 : 42);
+      const lap = Math.min(r.route.laps, 1 + Math.floor(q.s / r.route.lap.length));
       text(
-        (en ? 'Lap ' : 'Круг ') +
-          Math.min(r.route.laps, 1 + Math.floor(q.s / r.route.lap.length)) +
-          '/' +
-          r.route.laps,
-        margin + 63,
-        margin + 22,
-        17,
+        (en ? 'Lap ' : 'Круг ') + lap + '/' + r.route.laps,
+        x + (tiny ? 57 : 84),
+        y + (tiny ? 16 : 22),
+        tiny ? 13 : 17,
         white,
         'left',
       );
       text(
         (rank === 1 ? '+' : '−') + Math.round(Math.abs(ahead.s - q.s)) + (en ? ' m' : ' м'),
-        margin + 63,
-        margin + 42,
-        16,
-        mint,
+        x + (tiny ? 57 : 84),
+        y + (tiny ? 33 : 44),
+        tiny ? 14 : 17,
+        gold,
         'left',
       );
-      c.fillStyle = '#071324df';
-      const x = small ? margin + 203 : w / 2;
-      c.fillRect(x - 50, margin, 100, 35);
-      text(clock(r.time), x, margin + 25, 20);
+      const cx = w < 465 ? Math.min(w - 146, x + 164) : w / 2;
+      text(clock(r.time), cx, y + (tiny ? 25 : 34), tiny ? 17 : 24, white, 'center', 'italic 800');
     }
     if (r.count) {
-      dot(w / 2, h * 0.35, 42, '#071324e6');
-      text(String(Math.ceil(r.count)), w / 2, h * 0.35 + 22, 62, gold);
+      const y = h * (short ? 0.36 : 0.32);
+      text(String(Math.ceil(r.count)), w / 2, y + 22, short ? 56 : 84, white, 'center', 'italic 900');
+      for (let j = 0; j < 3; j++)
+        dot(w / 2 + 21 * (j - 1), y + 41, 5, j < Math.ceil(r.count) ? '#ff6242' : '#21252a98');
     }
   };
 }

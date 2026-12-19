@@ -83,7 +83,9 @@ export function signal(r: Race) {
     return {
       model: c.model,
       rpm: c.rpm,
-      load: c.load,
+      // Rev matching briefly opens the throttle with the clutch out.
+      load: Math.max(c.load, 0.59 * Math.sin((c.blip * Math.PI) / 0.13)),
+      overrun: clamp(c.engineDrag / 2.9),
       cut: c.rpm > specs[c.model].limit * 0.996,
       shift: c.shift,
       gear: c.gear,
@@ -245,7 +247,7 @@ export class Motor {
         const cut = (b.cut && this.fires % 5 < 3) || b.shift > 0.115;
         // The valve releasing this charge can open several events later,
         // even on the opposite side of a gear change or the 720-degree wrap.
-        this.charge[cylinder - 1] = cut ? 0.05 : 0.19 + load * (b.nitrous ? 1.07 : 0.82);
+        this.charge[cylinder - 1] = cut ? 0.05 : 0.19 + load * (b.nitrous ? 1.07 : 0.82) + b.overrun * 0.104;
         this.mech += 0.14 + load * 0.14;
       }
       const slot = Math.floor((next - m.open) / step);

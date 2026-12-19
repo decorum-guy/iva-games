@@ -71,10 +71,10 @@ export function coupe(
   glass.forceSinglePass = true;
   // Sky and nearby architecture in the top varnish, over the coloured base coat.
   for (const [m, weight, blur] of [
-    [paint, 0.182, 0.27],
+    [paint, 0.213, 0.32],
     [chrome, 0.56, 1.42],
     [exhaustMetal, 0.282, 1.32],
-    [glass, 0.348, 0.25],
+    [glass, 0.418, 0.29],
   ] as const) {
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -106,12 +106,25 @@ export function coupe(
      float wear=1.-smoothstep(.09,.64,panel.y);
      float grazing=pow(1.-clamp(dot(dir,normal),0.,1.),4.);
      vec3 diffuseSky=textureLod(localSky,inverseTransformDirection(normal,viewMatrix),4.1).rgb;
-     outgoingLight+=diffuseColor.rgb*diffuseSky*.23;
+     outgoingLight+=diffuseColor.rgb*diffuseSky*.32;
      float coat=(strength+(1.-strength)*grazing*.91)*(1.-.23*wear+.022*waviness);
      outgoingLight=outgoingLight*(1.-coat*.58)+envLight*coat;
      float dust=visible*smoothstep(.949,.999,speck);
      outgoingLight+=dust*(.008+.025*wear)*(.34+envLight*.46);
-     outgoingLight*=1.+(speck-.5)*.064*visible;
+     outgoingLight*=1.+(speck-.5)*.041*visible;
+     ${
+       m === paint
+         ? `
+     // Metallic base seen through the clearcoat. Suppress flake highlights
+     // once each fragment covers more than one grain.
+     float flake=smoothstep(.78,.97,speck)*visible;
+     outgoingLight+=diffuseColor.rgb*flake*(.01+.31*envLight)*(.25+.75*grazing);
+     // A lighter dust deposit follows the sill below the doors.
+     float dustBand=1.-smoothstep(.25,.58,panel.y+.022*waviness);
+     outgoingLight=mix(outgoingLight,vec3(.19,.157,.128)*(.86+.22*speck*visible),.072*dustBand);
+     `
+         : ''
+     }
      // Thin embedded rear demister, attenuated by the pixel footprint.
      ${
        m === glass
@@ -952,13 +965,15 @@ export function coupe(
       stop.color.set(q.brake ? 0xff1e0b : 0xc30c03).multiplyScalar(q.brake ? 4 : 1);
       led.color.set(q.brake ? 0xff5326 : 0xff2508).multiplyScalar(q.brake ? 5 : 1.75);
       rolling.update(q.v, q.spin);
-      for (const disc of discs) disc.visible = !reduced && q.v > 5.85 && distance < 42;
+      discs.forEach((disc, i) => {
+        disc.visible = !reduced && q.v > 5.85 && distance < 42 && (i < 2 || q.lock < 0.12);
+      });
       const levels = wheels.map(({ carrier, rim }, i) => {
         const w = wheel(q, i),
           h = w.y - q.y;
         carrier.position.set(w.d, h + 0.339, -w.l);
         carrier.rotation.y = i < 2 ? -0.31 * q.steer : 0;
-        rim.rotation.x = -q.spin;
+        rim.rotation.x = -(i < 2 ? q.spin : q.rearSpin);
         carrier.visible = true;
         return h;
       });

@@ -6,7 +6,8 @@ export function surface(scene: T.Scene) {
   const clock = { value: 0 },
     quality = { value: 1 },
     light = { value: 1 };
-  const glint = { value: new T.Vector3(-0.83, 0.74, -0.17).normalize() };
+  const glint = { value: new T.Vector3(-0.83, 0.49, -0.28).normalize() };
+  const brakes = { value: new Float32Array(7) };
   const fleet = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const fittings = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const target = () =>
@@ -26,6 +27,7 @@ export function surface(scene: T.Scene) {
     quality,
     glint,
     fleet,
+    brakes,
     fittings,
     seaVP,
     wetVP,
@@ -135,7 +137,7 @@ export function surface(scene: T.Scene) {
       );
     shader.fragmentShader =
       `varying vec4 lane;varying vec3 wp;
- uniform sampler2D puddle;uniform mat4 wetVP;uniform vec4 fleet[7],fittings[7];
+ uniform sampler2D puddle;uniform mat4 wetVP;uniform vec4 fleet[7],fittings[7];uniform float brakes[7];
  float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  float grain(vec2 uv){vec2 f=fract(uv);f=f*f*(3.-2.*f);vec2 a=floor(uv);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
  ` +
@@ -166,7 +168,13 @@ export function surface(scene: T.Scene) {
  float crack=abs(mod(x+stain*.11+grit*.023,3.79)-1.94);
  stone*=.78+.22*smoothstep(.003,.029+footprint,crack);
  float tracks=abs(mod(x,3.8)-1.9);
- stone*=.91+.09*smoothstep(.05,.47,abs(tracks-.78));
+ float polished=1.-smoothstep(.06,.48,abs(tracks-.78)+grit*.12);
+ stone*=1.-.19*polished*(.35+.63*tar+.29*stain);
+ // Thin tar repairs with worn lips. The footprint softens distant seams.
+ float lip=abs(repair+.03*grains);
+ stone+=vec3(.014,.012,.009)*(1.-smoothstep(.012,.065+footprint,lip))*fine;
+ float tarline=abs(x-1.6-2.32*sin(s*.068)-.3*tar-.14*stain-.08*grit);
+ stone*=1.-.31*(1.-smoothstep(.013,.029+footprint,tarline))*smoothstep(.42,.54,aged)*fine;
  float aa=max(.005,fwidth(edge)*.77);
  float line=1.-smoothstep(.068-aa,.068+aa,abs(edge-.62));
  float dash=(1.-smoothstep(.063-aa,.063+aa,abs(x)))*(1.-smoothstep(2.9,3.1,mod(s,8.)));
@@ -186,7 +194,15 @@ export function surface(scene: T.Scene) {
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nroughnessFactor=.78-.063*tar-.437*wet+.058*grit;',
+          '#include <roughnessmap_fragment>\nroughnessFactor=.81-.071*tar-.47*wet+.062*grit-.053*polished;',
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+ // Aggregate breaks up direct light, but the water film fills its pores.
+ vec2 chipslope=vec2(grains+.58*grit,noiseFine-.71*grit);
+ vec3 ripple=mat3(viewMatrix)*vec3(chipslope.x,0.,chipslope.y);
+ normal=normalize(normal+ripple*(.25-.18*wet));`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -226,7 +242,12 @@ export function surface(scene: T.Scene) {
     float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
     outgoingLight+=vec3(.009,.008,.007)*beam;
   }
-  outgoingLight+=vec3(.048,.005,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
+  // Two streaks under each braking car, anchored to the rear axle.
+  // Widen along the wet driving line, retain only a small diffuse pool on dry tarmac.
+  vec2 lamp=vec2(abs(local.x)-.82*dims.x, local.y-dims.y-1.07);
+  float tail=exp(-length(lamp*vec2(4.1-.92*wet,1.94-1.16*wet)));
+  float sheen=(.075+wet*(.66+.48*tar+.36*grit))*(.084+brakes[i]*.89);
+  outgoingLight+=vec3(.86,.031,.004)*tail*sheen;
  }
  #include <opaque_fragment>`,
         );
@@ -276,6 +297,7 @@ export function surface(scene: T.Scene) {
     pool,
     clock,
     fleet,
+    brakes,
     fittings,
     light,
     quality,
