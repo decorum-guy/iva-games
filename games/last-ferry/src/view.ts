@@ -136,6 +136,10 @@ export function view(canvas: HTMLCanvasElement) {
     fast = 0,
     frames = 0,
     wasGarage = false;
+  const pedals = canvas.parentElement?.querySelector<HTMLElement>('.zr-pads');
+  let frameW = 0,
+    frameH = 0,
+    clearance = 0;
   const studio = car(0, 0, at(city.roads.AB, 46));
   return {
     draw(r: Race, dt: number, reduced: boolean, garage = false, orbit = 0) {
@@ -200,6 +204,20 @@ export function view(canvas: HTMLCanvasElement) {
         camera.view!.offsetY = h * ((h < 500 ? 0.081 : 0) + narrow * clamp(300 / h - 0.188, 0.17, 0.32));
       } else {
         camera.clearViewOffset();
+        // Keep the entire rear fascia above the row of touch pedals. The
+        // framing only depends on the viewport, never on a prompt or gear.
+        if (reset || frameW !== w || frameH !== h) {
+          frameW = w;
+          frameH = h;
+          const mobile = w > h && canvas.parentElement?.dataset.touch === 'true';
+          const padTop = mobile && pedals ? pedals.getBoundingClientRect().top : h;
+          // Include the device safe area and taper off on tall screens.
+          clearance = padTop > 0 ? clamp((1 - padTop / h - 0.03) / 0.1575, 0, 1.22) : 0;
+        }
+        if (clearance > 0) {
+          camera.fov += 8 * clearance;
+          camera.setViewOffset(w, h, 0, h * 0.079 * clearance, w, h);
+        }
         camera.position.set(p.x - range * Math.sin(heading), y, -p.z + range * Math.cos(heading));
         camera.lookAt(
           p.x + 10 * Math.sin(look),
