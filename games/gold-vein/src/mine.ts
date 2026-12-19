@@ -152,9 +152,19 @@ export function create(seed: number, players: Pilot[], mode: Mode = 'rivals'): M
   }
   const vaults = [cell(33 + pick(11), 13), cell(rand() < 0.5 ? 19 : 56, 30), cell(33 + pick(11), 42)];
   vaults.forEach((c) => circle(c, 2).forEach((i) => (tiles[i] = seal)));
+  // Keep the lobby order for identities and teams. In a free-for-all
+  // the centre is closer to two cores. Draw the lift assignment afresh
+  // for every shaft so it is independent of who created the room.
+  const positions = players.map((_, i) => i);
+  if (mode === 'rivals' && players.length > 2) {
+    for (let i = positions.length - 1; i > 0; i--) {
+      const j = pick(i + 1);
+      [positions[i], positions[j]] = [positions[j], positions[i]];
+    }
+  }
   const rigs: Rig[] = players.map((pilot, id) => {
     const team = mode === 'pairs' ? id % 2 : mode === 'crew' ? Number(!!pilot.bot) : id;
-    const base = cell(Math.floor((W * (id + 0.5)) / players.length), 1);
+    const base = cell(Math.floor((W * (positions[id] + 0.5)) / players.length), 1);
     for (let j = 0; j < 4; j++) tiles[base + j * W] = j === 0 ? air : [0, copper, iron, copper][j];
     tiles[base + W + 1] = gold;
     tiles[base + 2 * W - 1] = coal;

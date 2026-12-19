@@ -169,3 +169,23 @@ it('has expert bots react to the visible route, water and warned faults', () => 
   expect(m.tiles[j]).toBe(air);
   expect(m.pulse).toBe(j);
 });
+it('draws free-for-all lifts without changing seats, initial copper or team assignments', () => {
+  for (const n of [3, 4, 5, 6]) {
+    const players = Array.from({ length: n }, (_, i) => ({ name: 'p' + i }));
+    const lifts = players.map((_, i) => W + Math.floor((W * (i + 0.5)) / n));
+    const drawn = new Set<number>();
+    for (let i = 0; i < 36; i++) {
+      const m = create(i * 74831, players);
+      expect(m.rigs.map((p) => p.base).sort((a, b) => a - b)).toEqual(lifts);
+      expect(
+        m.rigs.every(
+          (p, k) => p.pos === p.base && p.id === k && p.team === k && visible(m, p, p.base + W) === 5,
+        ),
+      ).toBe(true);
+      drawn.add(m.rigs[0].base);
+    }
+    expect(drawn.size).toBe(n);
+    const pairs = create(84, players, 'pairs');
+    expect(pairs.rigs.every((p, k) => p.base === lifts[k] && p.team === k % 2)).toBe(true);
+  }
+});
