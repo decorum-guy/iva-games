@@ -1,4 +1,7 @@
 import * as T from 'three';
+import { glazing } from './glazing';
+import { outcrop, shale } from './bedrock';
+import { foliage, growTrees } from './grove';
 import { angle, at, city, HALF, offset, tunnel, type Sample } from './roads';
 
 // Bake small repeatable textures once. Alpha-tested sprays keep a broken
@@ -16,36 +19,7 @@ function landscapeMaterials() {
     tex.anisotropy = 4;
     return tex;
   }
-  const spray = paint(512, (c) => {
-    c.scale(2, 2);
-    for (let i = 0; i < 161; i++) {
-      const a = 2.4 * i,
-        rad = Math.sqrt(rand()) * (89 + 16 * Math.cos(a * 5));
-      const x = 128 + rad * Math.cos(a),
-        y = 124 + rad * Math.sin(a);
-      c.strokeStyle = '#766754';
-      c.lineWidth = 0.69;
-      c.beginPath();
-      c.moveTo(128, 147);
-      c.quadraticCurveTo(x, 147, x, y);
-      c.stroke();
-      for (let j = 0; j < 40; j++) {
-        const l = 21 + (256 - y) * 0.152 + rand() * 44;
-        c.fillStyle = 'hsl(69,23%,' + l + '%)';
-        c.beginPath();
-        c.ellipse(
-          x + rand() * 36 - 18,
-          y + rand() * 33 - 16,
-          1.12 + rand() * 3.27,
-          0.73 + rand() * 1.34,
-          rand() * Math.PI,
-          0,
-          Math.PI * 2,
-        );
-        c.fill();
-      }
-    }
-  });
+  const { leaves, leaf } = foliage(rand);
   const layers = paint(512, (c) => {
     const img = c.createImageData(512, 512);
     const field = Float32Array.from({ length: 256 * 256 }, () => rand() - 0.5);
@@ -72,21 +46,7 @@ function landscapeMaterials() {
     }
     c.putImageData(img, 0, 0);
   });
-  const stone = new T.MeshStandardMaterial({
-    map: layers,
-    bumpMap: layers,
-    bumpScale: 0.15,
-    roughness: 0.94,
-  });
-  const leaves = new T.MeshLambertMaterial({
-    map: spray,
-    alphaTest: 0.28,
-    alphaToCoverage: true,
-    emissive: 0x0a0c04,
-    side: T.DoubleSide,
-  });
-  stone.addEventListener('dispose', () => layers.dispose());
-  leaves.addEventListener('dispose', () => spray.dispose());
+  const stone = shale(layers);
   // Mortar, water streaks and worn lower edges are projected in metres.
   const plaster = paint(512, (c) => {
     c.fillStyle = '#dbd9d4';
@@ -139,15 +99,16 @@ function landscapeMaterials() {
     );
   };
   solid.addEventListener('dispose', () => plaster.dispose());
-  return { stone, leaves, solid };
+  return { stone, leaves, leaf, solid, layers };
 }
 export function world(scene: T.Scene) {
   let seed = 1979;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(),
-    rock = new T.IcosahedronGeometry(1, 2),
-    leaf = new T.PlaneGeometry(1, 1);
-  const trunk = new T.CylinderGeometry(0.19, 0.53, 1, 8);
+    rock = outcrop();
+  const trunk = new T.CylinderGeometry(0.393, 0.52, 1, 8, 1, true);
+  const pane = new T.BoxGeometry();
+  const { glass, outside } = glazing();
   const bark = new T.MeshLambertMaterial();
   bark.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -156,7 +117,7 @@ export function world(scene: T.Scene) {
       #include <color_fragment>
       float phase = vBark.x * 176. + 2. * sin(vBark.x * 68. + vBark.y * 13.);
       float groove = sin(phase) * sin(phase * 3. + vBark.y * 8.);
-      diffuseColor.rgb *= (.45 + .32 * vBark.y) * (1. + .66 * groove * (1.-smoothstep(.2,3.,fwidth(phase))));
+      diffuseColor.rgb *= (.78 + .11 * vBark.y) * (1. + .66 * groove * (1.-smoothstep(.2,3.,fwidth(phase))));
     `,
     );
     shader.vertexShader =
@@ -164,26 +125,18 @@ export function world(scene: T.Scene) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBark=uv;');
     shader.fragmentShader = 'varying vec2 vBark;\n' + shader.fragmentShader;
   };
-  const { leaves, stone, solid } = landscapeMaterials();
-  const pos = rock.getAttribute('position');
-  for (let j = 0; j < pos.count; j++) {
-    const x = pos.getX(j),
-      y = pos.getY(j),
-      z = pos.getZ(j);
-    const r = 1 + 0.104 * Math.sin(x * 7 + y * 3 + z * 6) + 0.043 * Math.sin(y * 24 + x * 9);
-    pos.setXYZ(j, x * r, Math.tanh(y * 1.64) * (0.91 + 0.39 * (r - 1)) + x * 0.12, z * r);
-  }
-  rock.computeVertexNormals();
-  const batches = new Map<string, { g: T.BufferGeometry; glow: boolean; items: [T.Matrix4, number][] }>();
+  const { leaves, leaf, stone, solid, layers } = landscapeMaterials();
+  const batches = new Map<string, { g: T.BufferGeometry; glow: boolean; items: number[] }>();
   const dummy = new T.Object3D();
   function put(g: T.BufferGeometry, c: number, p: T.Vector3, w: number, h: number, d: number, glow = false) {
-    const id = [g.id, glow, Math.floor(p.x / 185), Math.floor(p.z / 185)].join();
+    const cell = g === leaf || g === trunk || g === rock ? 96 : 185;
+    const id = [g.id, glow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join();
     let batch = batches.get(id);
     if (!batch) batches.set(id, (batch = { g, glow, items: [] }));
     dummy.position.copy(p);
     dummy.scale.set(w, h, d);
     dummy.updateMatrix();
-    batch.items.push([dummy.matrix.clone(), c]);
+    batch.items.push(...dummy.matrix.elements, c);
   }
   function block(
     p: Sample,
@@ -202,49 +155,47 @@ export function world(scene: T.Scene) {
     dummy.rotation.set(grade, -p.a, tilt, 'YXZ');
     put(g, c, new T.Vector3(v.x, v.y + y, -v.z), w, h, d, glow);
   }
-  function tree(p: Sample, x: number) {
-    const side = Math.sign(x),
-      h = 3.33 + rand() * 5.32;
-    const tall = rand() < 0.25,
-      spread = tall ? 1.7 : 3.97 + rand() * 2.42;
-    const bend = (0.051 + rand() * 0.161) * side;
-    const stem = offset(p, 0, x);
-    const root = new T.Vector3(stem.x, stem.y - 0.18, -stem.z);
-    const point = (d: number, s: number, y: number) => {
-      const t = offset(p, s, x + d - y * bend);
-      return new T.Vector3(t.x, t.y + y, -t.z);
+  const tree = growTrees(dummy, put, trunk, leaf);
+  // Randomised bedding and broken scree stop at the shoulder. Avoid placing
+  // vegetation or rock inside a junction shared with another route.
+  function cut(p: Sample, k: number, i: number) {
+    const ridge = 0.5 + 0.5 * Math.cos(p.s * 0.047 + k * 2.3);
+    const rise = (k === 1 ? 5 : 2.4) + ridge * (k === 1 ? 9 : 3);
+    const stoneAt = (side: number, y: number, w: number, h: number, d: number) => {
+      const v = offset(p, rand() * 3.6 - 1.8, k * side);
+      dummy.rotation.set(
+        (rand() - 0.5) * 0.33,
+        -p.a + (rand() - 0.5) * 0.87,
+        k * (0.18 + rand() * 0.18),
+        'YXZ',
+      );
+      put(
+        rock,
+        [0x847b6b, 0x9f9887, 0x665e56, 0x756e66, 0x9a8e7e][Math.floor(rand() * 5)],
+        new T.Vector3(v.x, p.y + y, -v.z),
+        w,
+        h,
+        d,
+      );
     };
-    const limb = (a: T.Vector3, b: T.Vector3, r: number) => {
-      dummy.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      put(trunk, 0x665140, a.clone().lerp(b, 0.5), r, a.distanceTo(b), r);
-    };
-    limb(root, point(0, 0, h), 0.32 + rand() * 0.34);
-    const tone = rand() < 0.5 ? [0x4e6338, 0x79934c, 0x94ad52] : [0x345c42, 0x54763d, 0x78834b];
-    for (let j = 0; j < 7; j++) {
-      const a = 2.4 * j + rand() * 0.43,
-        r = spread * (0.51 + 0.43 * rand());
-      const dx = Math.cos(a) * r,
-        dz = Math.sin(a) * r;
-      const top = h * (0.76 + rand() * 0.55) + 0.61,
-        fork = point(dx * 0.43, dz * 0.57, top * 0.81);
-      limb(point(0, 0, h * (0.31 + rand() * 0.33)), fork, 0.156);
-      limb(fork, point(dx, dz, top), 0.136);
-      limb(fork, point(dx * 0.82 - dz * 0.44, dz * 0.68 + dx * 0.44, top + 0.74), 0.102);
-      // A shorter, drooping secondary branch below the outer crown.
-      if (j % 2 === 0) {
-        const bud = point(0.79 * dx - 0.28 * dz, 0.79 * dz + 0.28 * dx, top * 0.73);
-        limb(fork, bud, 0.091);
-        dummy.rotation.set(0.46 * Math.cos(a), a + 1.77, 0.64 * Math.sin(a), 'YXZ');
-        put(leaf, tone[0], bud, 2.78, 2.42, 1);
-      }
-      for (let n = 0; n < 4; n++) {
-        const v = n === 3 ? 0.31 : 1,
-          y = top + rand() * 0.93 + (n === 3 ? (tall ? 4 : 1.7) : 0);
-        const sprig = point(dx * v + rand() - 0.5, dz * v + rand() - 0.5, y);
-        dummy.rotation.set((rand() - 0.5) * 1.81, n * 1.45 + a, rand() - 0.5, 'YXZ');
-        put(leaf, tone[n % 3], sprig, (tall ? 2.82 : 3.77) + rand(), (tall ? 5.87 : 3.83) + rand(), 1);
-      }
+    stoneAt(21 + rand() * 2, -3, 7, 5 + rise, 6.8);
+    stoneAt(14.3 + rand() * 1.2, -0.9, 3.25, 1.5 + rand() * rise * 0.63, 2.75 + rand() * 1.18);
+    if (ridge > 0.34 && k > 0) stoneAt(12.8 + rand(), 1, 2.31, 2 + ridge * 2.7, 1.71);
+    else if (i % 2 === 0) tree(p, k * (10 + rand() * 1.7));
+    for (let j = 0; j < 5; j++) {
+      const w = 0.37 + rand() ** 2 * 1.32;
+      stoneAt(9.7 + w + rand() * 1.45, w * 0.18, w, w * (0.59 + rand() * 0.94), w * 0.85);
     }
+    for (let n = 0; n < 13; n++) {
+      const yaw = p.a + rand() * 6.28;
+      const scale = 0.61 + rand() ** 2 * (k === 1 ? 1.8 : 3.5);
+      const d = offset(p, n * 0.31 - 1.94, k * (8.9 + rand() * 3.1));
+      const tone = [0x81904b, 0x425936, 0x979257, 0x495622][n % 4];
+      dummy.rotation.set(-rand(), yaw, rand() - 0.5, 'YXZ');
+      put(leaf, tone, new T.Vector3(d.x, p.y + 0.12 + scale * 0.32, -d.z), scale * 1.26, scale, scale * 0.68);
+    }
+    if (i % 2 === 1 && rand() < 0.77) tree(p, k * (10.78 + rand() * 1.56), true);
+    if (i % 4 === 1) tree(p, k * (16 + rand() * 3.2), true);
   }
   const hills = new T.Group();
   for (let layer = 0; layer < 3; layer++) {
@@ -291,7 +242,7 @@ export function world(scene: T.Scene) {
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, fog: false });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.mist = { value: 0.086 + 0.146 * layer };
-      shader.uniforms.relief = { value: stone.map };
+      shader.uniforms.relief = { value: layers };
       shader.vertexShader =
         'varying vec3 slope;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n slope=position;');
@@ -324,12 +275,13 @@ export function world(scene: T.Scene) {
     block(base, 0, h - 4, 21, 0.84, 18, 0x514a47);
     block(base, 0, h - 2.5, 11, 3, 10, 0x504e51);
     for (let j = 0; j < h - 5; j += 3.4) {
-      block(base, 10.1, j, 1, 1.93, 16.5, 0x405468);
+      block(base, 10.1, j, 1, 1.93, 16.5, 0x39454f, 0, false, 0, pane);
       block(base, 10.6, j - 1.21, 1.7, 0.29, 17, 0xb8a88d);
       for (let k = -2; k <= 2; k++) {
         const bay = offset(base, k * 3.17) as Sample;
         block(bay, 10.64, j, 0.23, 2.2, 0.31, c);
-        if (rand() < 0.17) block(offset(bay, 1.28) as Sample, 10.61, j, 0.15, 1.6, 1.9, 0xd8ad78, 0, true);
+        if (rand() < 0.17)
+          block(offset(bay, 1.28) as Sample, 10.61, j, 0.15, 1.6, 1.9, 0xc78c54, 0, false, 0, pane);
       }
     }
   }
@@ -404,7 +356,13 @@ export function world(scene: T.Scene) {
       if (i % 5 === 0) block(p, 0, -p.y / 2 - 1, 5, p.y + 1, 2.6, 0x877973);
       if (covered) {
         block(p, 0, 7.3, 18, 1, 4.6, 0x56535b, 0, false, grade);
-        for (const k of [-1, 1]) block(p, 4 * k, 6.77, 0.4, 0.08, 3.4, 0xffe8af, 0, true, grade);
+        for (const k of [-1, 1]) {
+          block(p, 4 * k, 6.71, 0.78, 0.21, 4.12, 0x363438, 0, false, grade);
+          if (i % 2 === 0) {
+            block(p, 4 * k, 6.58, 0.56, 0.09, 3.16, 0xffe8c7, 0, true, grade);
+            if (k === 1) block(p, 0, 6.63, 15.8, 0.32, 0.21, 0x46444a);
+          }
+        }
       }
       for (const k of [-1, 1]) {
         const x = k * HALF;
@@ -450,9 +408,11 @@ export function world(scene: T.Scene) {
         }
         if (covered) {
           block(p, x - k * 0.12, 6.21, 2.41, 0.36, 4.57, 0x58504a, k * 0.69, false, grade);
-          if (i % 3 === 0) block(p, x, 3.83, 0.28, 5.95, 0.23, 0x453c3c);
+          if (i % 2 === 0) block(p, x, 3.83, 0.28, 5.95, 0.23, 0x453c3c);
           block(p, x + k * 0.6, 3.1, 1.04, 8, 4.45, 0x73675d, 0, false, grade);
-          block(p, x, 1.55, 0.15, 0.16, 4.15, 0xff9734, 0, true, grade);
+          block(p, x, 1.3, 0.18, 0.34, 4.15, 0x323439, 0, false, grade);
+          block(p, x, 4.7, 0.16, 0.21, 4.18, 0x423e3a, 0, false, grade);
+          block(p, x, 1.55, 0.15, 0.09, 4.15, 0xff9734, 0, true, grade);
           continue;
         }
         if (Math.abs(curve) > 0.093 && Math.sign(curve) === -k && i % 3 === 0) {
@@ -463,51 +423,16 @@ export function world(scene: T.Scene) {
               block(u, x, 1.54 + sign * 0.204, 0.681, 0.169, 0.034, gold, k * sign * 0.73, true);
             }
         }
-        if (i % 8 === 0 && clear(11)) {
+        if (!wild && i % 8 === 0 && clear(11)) {
           block(p, x + 0.38 * k, 4, 0.14, 8, 0.14, steel);
           block(p, x - k * 1.16, 7.97, 3.22, 0.13, 0.2, steel);
           block(p, x - k * 2.3, 7.87, 1.08, 0.11, 0.29, 0xffe7ba, 0, true);
         }
         if (k === 1 || wild || (id === 'GA' && k === -1)) {
           if (!clear(14) || !clear(23)) continue;
-          if (wild) {
-            const h = (k === 1 ? 9 : 2) + 6 * Math.sin(s * 0.063) + rand() * 7;
-            block(
-              p,
-              k * (25 + rand() * 3),
-              -6,
-              13,
-              h + 8,
-              10,
-              [0x817e73, 0x938776, 0x746f64][i % 3],
-              k * 0.14,
-              false,
-              rand() * 0.36,
-              rock,
-            );
-          }
-          if (wild) {
-            block(
-              p,
-              k * (13 + rand() * 3),
-              -0.36,
-              2 + rand() * 3,
-              1 + rand() * 2,
-              3 + rand(),
-              0x837e67,
-              k * 0.22,
-              false,
-              rand() * 0.3,
-              rock,
-            );
-            for (let n = 0; n < 3; n++) {
-              const shrub = offset(p, n * 1.25, k * (10.5 + rand() * 2)) as Sample;
-              shrub.a += n * 1.1;
-              block(shrub, 0, 0.47, 2.7, 1.2 + rand(), 1, 0x7c8b29, 0.18, false, 0.14, leaf);
-            }
-          }
-          if (i % 4 === 1 || (urban && i % 8 === 3)) tree(p, (10.27 + rand() * 2) * k);
-          if (urban || wild) {
+          if (wild) cut(p, k, i);
+          if (!wild && (i % 4 === 1 || (urban && i % 8 === 3))) tree(p, (10.27 + rand() * 2) * k);
+          if (urban) {
             block(p, k * 9.68, 0.26, 1.44, 0.47, 4.25, 0x716251, 0, false, grade);
             for (let j = 0; j < 5; j++) {
               const bush = offset(p, j * 0.85 - 1.7, k * (9.53 + rand() * 0.4)) as Sample;
@@ -515,7 +440,7 @@ export function world(scene: T.Scene) {
               block(bush, 0, 0.61, 2.54, 0.91 + rand() * 0.73, 1, 0x849443, 0.17, false, 0.19, leaf);
             }
           }
-          if (i % 3 === 1 && wild) tree(p, 16.3 * k);
+
           if (urban) {
             block(p, 9 * k, 0.085, 1.12, 0.16, 4.14, 0xc4b09a, 0, false, grade);
             if (i % 7 === 3) {
@@ -530,7 +455,7 @@ export function world(scene: T.Scene) {
               block(p, k * 14, 3.22, 3.2, 0.26, 4.32, 0xb94e34);
             }
           }
-          block(p, 16 * k, -0.75, 16, 1.41, 4.7, wild ? 0x70643f : 0x957e6b, 0, false, grade);
+          block(p, 16 * k, -0.75, 16, 1.41, 4.7, wild ? 0x534e32 : 0x957e6b, 0, false, grade);
           if (urban && i % 6 === 0 && clear(33)) {
             const floors = 3 + Math.floor(rand() ** 2 * 6),
               h = floors * 3.23 + 3.4;
@@ -546,20 +471,61 @@ export function world(scene: T.Scene) {
               const side = offset(p, sign * 10.14) as Sample;
               for (let f = 1; f <= floors; f++) {
                 const y = 1.57 + f * 3.23;
-                block(side, k * (line + 8), y, 13.8, 1.87, 0.27, 0x324250);
+                block(side, k * (line + 8), y, 13.8, 1.87, 0.27, 0x324250, 0, false, 0, pane);
                 block(side, k * (line + 8), y - 1, 14.3, 0.14, 0.59, 0xbda68c);
               }
               for (let j = 0; j <= 5; j++)
                 block(side, k * (line + 1.1 + 2.76 * j), h / 2, 0.74, h, 0.54, render);
             }
             const long = rand() < 0.49;
+            const arcade = i % 18 === 0;
+            const trimColor = arcade ? 0xb09e87 : 0x685543;
+            // A projecting band above the shopfront carries short canopies.
+            block(p, k * (line - 0.45), 3.13, 1.14, 0.25, 20.33, trimColor);
+            block(p, k * (line - 0.31), 0.15, 0.93, 0.31, 20.2, trimColor);
             for (let j = -2; j <= 2; j++) {
               const bay = offset(p, j * 3.94) as Sample;
               const trim = offset(bay, -1.88) as Sample;
               block(trim, (line - 0.21) * k, h / 2, 0.65, h, 0.62, render);
-              block(bay, (line - 0.08) * k, 1.49, 0.26, 2.78, 3.45, 0x283441);
-              block(bay, (line - 0.91) * k, 2.77, 2.01, 0.16, 3.47, awning, k * 0.15);
-              block(bay, (line - 1.87) * k, 2.57, 0.11, 0.28, 3.47, awning);
+              block(
+                bay,
+                (line - 0.08) * k,
+                1.49,
+                0.26,
+                2.78,
+                3.45,
+                j % 2 === 0 ? 0x405464 : 0x84654e,
+                0,
+                false,
+                0,
+                pane,
+              );
+              block(trim, (line - 0.42) * k, 1.56, 0.85, 3.03, 0.5, trimColor);
+              block(bay, (line - 0.27) * k, 2.23, 0.22, 0.093, 3.46, 0x8c7761);
+              for (const side of [-1, 1]) {
+                const frame = offset(bay, side * 1.57) as Sample;
+                block(frame, (line - 0.31) * k, 1.47, 0.26, 2.76, 0.12, trimColor);
+                if (arcade) block(frame, (line - 2.75) * k, 1.58, 0.46, 3.15, 0.35, render);
+                if (j % 2 === 0)
+                  block(
+                    offset(bay, side * 0.14) as Sample,
+                    k * (line - 0.43),
+                    1.22,
+                    0.08,
+                    0.56,
+                    0.057,
+                    0xc39c70,
+                  );
+              }
+              if (arcade) block(bay, (line - 1.6) * k, 3, 3.17, 0.25, 4.03, render);
+              else if ((j + i / 6) % 3 !== 0) {
+                block(bay, (line - 0.91) * k, 2.77, 2.01, 0.16, 3.47, awning, k * 0.15);
+                block(bay, (line - 1.87) * k, 2.57, 0.11, 0.28, 3.47, awning);
+              } else {
+                block(bay, k * (line - 0.97), 2.53, 1.9, 0.12, 0.1, 0x343537);
+                block(bay, k * (line - 1.52), 2.12, 0.65, 0.77, 0.18, awning);
+                block(bay, k * (line - 1.52), 2.17, 0.5, 0.13, 0.2, 0xedca8a);
+              }
               block(bay, (line - 0.28) * k, 1.34, 0.21, 2.62, 0.085, 0xa3927d);
               for (let f = 1; f <= floors; f++) {
                 const y = 1.57 + f * 3.23;
@@ -571,16 +537,23 @@ export function world(scene: T.Scene) {
                   0.21,
                   2.19,
                   2.46,
-                  tint < 0.1 ? 0xe6b472 : tint < 0.47 ? 0x4d5b5c : 0x283b47,
+                  tint < 0.1 ? 0xe6b472 : tint < 0.47 ? 0x4d5b5c : 0x354356,
                   0,
-                  tint < 0.1,
+                  false,
+                  0,
+                  pane,
                 );
+                for (const side of [-1, 1])
+                  block(offset(bay, 1.29 * side) as Sample, (line - 0.28) * k, y, 0.58, 2.38, 0.19, render);
+                block(bay, (line - 0.21) * k, y + 0.6, 0.17, 0.085, 2.45, 0x937a63);
                 block(bay, (line - 0.21) * k, y, 0.127, 2.24, 0.104, 0xa29682);
                 block(bay, (line - 0.24) * k, y + 1.14, 0.61, 0.19, 2.81, render);
                 block(bay, (line - 0.22) * k, y - 1.19, 0.57, 0.22, 2.73, 0x9a8470);
-                if (j % 2 === 0 || long) {
+                if ((j + (f % 2)) % 2 === 0 || long) {
                   block(bay, (line - 0.91) * k, y - 1.28, 2, 0.21, 3.78, 0xc5b394);
-                  block(bay, (line - 1.84) * k, y - 0.66, 0.089, 0.93, 3.7, 0x455457);
+                  block(bay, (line - 1.84) * k, y - 0.89, 0.11, 0.47, 3.7, arcade ? render : 0x57666b);
+                  for (const d of [-1.78, 0, 1.78])
+                    block(offset(bay, d) as Sample, (line - 1.84) * k, y - 0.44, 0.072, 0.5, 0.082, 0x363b3d);
                   block(bay, (line - 1.86) * k, y - 0.17, 0.13, 0.086, 3.81, 0xbcb4a1);
                   if (rand() < 0.42) block(bay, (line - 1.93) * k, y - 0.47, 0.31, 0.42, 1.72, 0x604935);
                 } else
@@ -598,23 +571,27 @@ export function world(scene: T.Scene) {
   for (const { g, items, glow } of batches.values()) {
     const mesh = new T.InstancedMesh(
       g,
-      glow ? lit : g === leaf ? leaves : g === rock ? stone : g === trunk ? bark : solid,
-      items.length,
+      glow ? lit : g === pane ? glass : g === leaf ? leaves : g === rock ? stone : g === trunk ? bark : solid,
+      items.length / 17,
     );
-    items.forEach(([m, c], i) => {
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, new T.Color(c));
-    });
+    const tint = new T.Color();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.setMatrixAt(i, dummy.matrix.fromArray(items, i * 17));
+      mesh.setColorAt(i, tint.set(items[i * 17 + 16]));
+    }
+    items.length = 0;
     mesh.castShadow = mesh.receiveShadow = !glow;
     mesh.computeBoundingSphere();
     scene.add(mesh);
     cells.push(mesh);
   }
-  return (x: number, y: number, z: number, range: number) => {
+  function move(x: number, y: number, z: number, range: number) {
     hills.position.set(x * 0.964 + 48, y * 0.25, -z * 0.964 + 18);
     for (const m of cells) {
       const b = m.boundingSphere!;
-      m.visible = Math.hypot(x - b.center.x, z + b.center.z) < range + b.radius;
+      const reach = m.geometry === leaf || m.geometry === trunk ? 235 : m.geometry === rock ? 300 : range;
+      m.visible = Math.hypot(x - b.center.x, z + b.center.z) < reach + b.radius;
     }
-  };
+  }
+  return { move, outside };
 }

@@ -18,10 +18,10 @@ export function view(canvas: HTMLCanvasElement) {
   renderer.toneMappingExposure = 1.32;
   scene.background = new T.Color(0xffd49c);
   scene.fog = new T.FogExp2(art ? 0xc8bfb2 : 0xbad2df, 0.00269);
-  const sun = new T.DirectionalLight(art ? 0xffd6a7 : 0xffffff, art ? 3.46 : 1.75);
+  const sun = new T.DirectionalLight(art ? 0xffe2ba : 0xffffff, art ? 4.22 : 1.75);
   const fill = new T.HemisphereLight(art ? 0xd3e5ff : 0xffffff, 0x776956, art ? 1.19 : 1.72);
   scene.add(sun, sun.target, fill);
-  const bounce = new T.DirectionalLight(0xffdaca, 0.34);
+  const bounce = new T.DirectionalLight(0xffdaca, 0.24);
   bounce.position.set(-3, 5, 6);
   scene.add(bounce);
   renderer.shadowMap.enabled = art;
@@ -29,9 +29,16 @@ export function view(canvas: HTMLCanvasElement) {
   sun.castShadow = art;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
-  sun.shadow.radius = 2.32;
+  sun.shadow.radius = 1.37;
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00021;
+  // Two rows, with a short falloff to avoid popping when a fitting
+  // leaves the active set. The fixture centres follow the road grade.
+  const lamps = Array.from({ length: 4 }, () => {
+    const lamp = new T.PointLight(0xffe6c6, 0, 13, 2);
+    scene.add(lamp);
+    return lamp;
+  });
   const land = surface(scene),
     terrain = world(scene);
   land.light.value = +art;
@@ -40,7 +47,7 @@ export function view(canvas: HTMLCanvasElement) {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
-  const lightOffset = new T.Vector3(-55, 28, -79);
+  const lightOffset = land.sun.clone().multiplyScalar(108);
   const lightBasis = new T.Matrix4().lookAt(lightOffset, new T.Vector3(), new T.Vector3(0, 1, 0));
   const lightInverse = lightBasis.clone().invert();
   const probe = new T.CubeCamera(0.35, 1400, env);
@@ -194,8 +201,8 @@ export function view(canvas: HTMLCanvasElement) {
       const dir = a + Math.atan2(p.side, Math.max(6, p.v)) * 0.38 + delta * 0.28;
       heading = hard || reset ? a : heading + angle(dir - heading) * (1 - Math.exp(-dt * 9));
       const kick = reduced ? 0 : clamp(q.boost * 2) * clamp((2.45 - q.boost) * 6);
-      const range = 6.23 + narrow * 2.32 + kick * 0.29;
-      const rise = 2.34 + narrow * 1.8;
+      const range = 5.69 + narrow * 2.86 + kick * 0.29;
+      const rise = 2.24 + narrow * 1.9;
       const look = hard ? a : heading + delta * 0.31;
       const grade = (ahead.y - p.y) / 19;
       const y = p.y + rise - range * grade;
@@ -219,13 +226,13 @@ export function view(canvas: HTMLCanvasElement) {
         camera.position.set(p.x - range * Math.sin(heading), y, -p.z + range * Math.cos(heading));
         camera.lookAt(
           p.x + 10 * Math.sin(look),
-          p.y - 0.83 - narrow * 2.7 + grade * 10,
+          p.y - 0.71 - narrow * 2.82 + grade * 10,
           -p.z - 10 * Math.cos(look),
         );
         camera.rotateZ(reduced ? 0 : -p.roll * 0.18);
       }
       camera.updateProjectionMatrix();
-      terrain(p.x, p.y, p.z, land.quality.value ? 490 : 350);
+      terrain.move(p.x, p.y, p.z, land.quality.value ? 490 : 350);
       for (const m of models.values()) m.group.visible = false;
       const visible = (garage ? [studio] : r.grid).filter((v) => !v.finish || v === q);
       fumes.begin();
@@ -270,8 +277,19 @@ export function view(canvas: HTMLCanvasElement) {
         .multiplyScalar(80 / 2048)
         .applyMatrix4(lightBasis);
       sun.position.copy(sun.target.position).add(lightOffset);
-      fill.intensity = (art ? 1.32 : 1.72) - 0.76 * tunnel(p.road);
-      renderer.toneMappingExposure = 1.32 + 0.56 * tunnel(p.road);
+      const inside = tunnel(p.road);
+      const anchor = Math.floor((p.road.u - 2) / 8) * 8 + 2;
+      lamps.forEach((lamp, i) => {
+        lamp.intensity = 0;
+        if (!inside) return;
+        const s = anchor + (i >> 1) * 8;
+        const v = at(forward, s, i % 2 ? 4 : -4);
+        const weight = T.MathUtils.smoothstep(8 - Math.abs(s - p.road.u), 0, 5);
+        lamp.position.set(v.x, v.y + 6.44, -v.z);
+        lamp.intensity = inside * weight * 67;
+      });
+      fill.intensity = (art ? 1.12 : 1.72) + 0.16 * inside;
+      renderer.toneMappingExposure = 1.18 + 0.32 * inside;
       land.clock.value = garage ? land.clock.value + dt : r.time;
 
       if (reset) {
@@ -325,7 +343,8 @@ export function view(canvas: HTMLCanvasElement) {
       exposure(0);
       marker.visible = false;
       renderer.shadowMap.autoUpdate = false;
-      const wet = [140, 387, 735].some((c) => Math.abs(c - p.road.u) < 152);
+      const wet = inside < 1 || p.road.u < 562 || p.road.u > 854;
+      terrain.outside.value = null;
       land.reflect(renderer, camera, p.y, wet);
       // Rolling local cube. Keep the player and HUD out of the reflection.
       probe.position.set(p.x, p.y + 1.37, -p.z);
@@ -337,10 +356,11 @@ export function view(canvas: HTMLCanvasElement) {
         face = (face + 1) % 6;
         renderer.setRenderTarget(null);
       }
+      terrain.outside.value = env.texture;
       marker.visible = !garage;
       for (const m of cars) m.group.visible = true;
       renderer.shadowMap.needsUpdate = true;
-      exposure(garage || reduced || !land.quality.value ? 0 : q.v);
+      exposure(garage || reduced ? 0 : q.v);
       if (!frames) renderer.compile(scene, camera);
       renderer.render(scene, camera);
       frames++;

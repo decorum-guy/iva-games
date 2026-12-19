@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { city, HALF, offset, water } from './roads';
+import { city, HALF, offset, tunnel, water } from './roads';
 
 export function surface(scene: T.Scene) {
   const clock = { value: 0 },
     quality = { value: 1 },
     light = { value: 1 };
-  const glint = { value: new T.Vector3(-0.55, 0.28, -0.79).normalize() };
+  const glint = { value: new T.Vector3(-0.83, 0.74, -0.17).normalize() };
   const fleet = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const fittings = { value: Array.from({ length: 7 }, () => new T.Vector4()) };
   const target = () =>
@@ -119,7 +119,7 @@ export function surface(scene: T.Scene) {
           const d = ((2 * j) / count - 1) * HALF,
             v = offset(p, 0, d);
           pos.push(v.x, v.y + ix * 0.001, -v.z);
-          info.push(p.s, d, HALF - Math.abs(d), water(p, d));
+          info.push(p.s, d, HALF - Math.abs(d), water(p, d) - tunnel(p));
           if (n && j) {
             const i = n + j;
             idx.push(i - count - 2, i - count - 1, i, i - count - 2, i, i - 1);
@@ -164,7 +164,11 @@ export function surface(scene: T.Scene) {
  float grit=grain(lane.yx*8.1)-.5;
  float tar=grain(lane.yx*vec2(3.4,.074));
  float aged=grain(lane.yx*vec2(.36,.079));
- vec3 stone=mix(vec3(.071,.076,.077),vec3(.171,.155,.132),smoothstep(779.,805.,s));
+ float drain=smoothstep(.4,.76,aged*.69+stain*.31+.076*grit+.07*tar);
+ float trail=smoothstep(.01,.43,abs(abs(mod(x,3.8)-1.9)-.78));
+ float damp=(.16+drain*.77)*(.63+.37*trail);
+ wet=max(wet,damp)*smoothstep(-1.,0.,lane.w);
+ vec3 stone=mix(vec3(.071,.076,.077),vec3(.066,.061,.054),smoothstep(779.,805.,s));
  stone*=.56+noiseFine*.68+stain*.39+grit*.23+tar*.19+aged*.24;
  float repair=max(abs(x-2.6*sin(floor(s/24.)*7.))-.98,abs(mod(s,24.)-14.)-2.8)+grit*.071;
  stone*=.72+.28*smoothstep(-.021,.027+footprint,repair);
@@ -197,13 +201,15 @@ export function surface(scene: T.Scene) {
           '#include <opaque_fragment>',
           `
  float fres=pow(1.-clamp(normalize(cameraPosition-wp).y,0.,1.),5.);
- outgoingLight+=vec3(.026,.036,.055)*fres*(.4+.7*stain);
+ outgoingLight+=vec3(.009,.015,.024)*fres*(.4+.7*stain);
  if(wet>.01){
  vec4 clip=wetVP*vec4(wp,1.);
  vec2 uv=clip.xy/max(clip.w,.01)*.5+.5;
- vec3 ref=textureLod(puddle,uv+vec2(.004,.012)*(stain+noiseFine-.55),2.9-2.1*wet).rgb;
+ vec2 shift=vec2(.008,.028)*vec2(tar+grit*.27-.5,stain+noiseFine*.41+grit*.53-.5);
+ vec3 ref=textureLod(puddle,clamp(uv+shift,.001,.999),2.71-2.18*wet).rgb;
+ ref=ref/(1.+ref*1.71);
  float grazing=1.-clamp(normalize(cameraPosition-wp).y,0.,1.);
- outgoingLight=mix(outgoingLight,ref,wet*wet*(.12+.44*grazing*grazing)*(.76+.24*stain));
+ outgoingLight=mix(outgoingLight,ref,wet*(.065+.25*grazing*grazing)*(.50+.39*stain+.24*grit+.22*trail));
  }
  for(int i=0;i<7;i++){
   vec4 car=fleet[i], dims=fittings[i];
@@ -217,9 +223,9 @@ export function surface(scene: T.Scene) {
   outgoingLight+=vec3(.041,.014,.006)*dims.w*exp(-dot(plume*vec2(3.82,2.66),plume*vec2(3.82,2.66)));
   if(i==0){
     float beam=exp(-pow(abs(abs(local.x)-.83)*.66,2.)-pow(abs(local.y+5.8)*.26,2.));
-    outgoingLight+=vec3(.034,.028,.022)*beam;
+    outgoingLight+=vec3(.009,.008,.007)*beam;
   }
-  outgoingLight+=vec3(.119,.009,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
+  outgoingLight+=vec3(.048,.005,.001)*wet*exp(-length((vec2(abs(local.x),local.y)-vec2(.65,2.47))*vec2(4.,1.2)));
  }
  #include <opaque_fragment>`,
         );
@@ -259,5 +265,5 @@ export function surface(scene: T.Scene) {
     renderer.setRenderTarget(null);
     bay.visible = road.visible = true;
   }
-  return { road, bay, reflect, mirror, pool, clock, fleet, fittings, light, quality, sky };
+  return { sun: glint.value, road, bay, reflect, mirror, pool, clock, fleet, fittings, light, quality, sky };
 }
