@@ -23,7 +23,7 @@
 .lf-overlay section{text-align:center;background:#0f232ef5;padding:22px;border-radius:18px;max-width:96%}
 .lf-overlay :is(button,a){margin:3px}
 .lf-overlay h2{margin:0 0 8px;font-size:32px;color:#ffc55a}
-.lf-overlay p{margin:6px}
+.lf-overlay p{margin:6px;color:#f2f7fa}
 .lf-root:not([data-mode=ready]) .lf-home,.lf-root:not([data-mode=paused]) .lf-pausebox,.lf-root:not([data-mode=done]) .lf-result,.lf-root:is([data-mode=ready],[data-mode=run]) .lf-overlay,.lf-root:not([data-lesson=true]) :is(.lf-skip,.lf-race),.lf-root[data-lesson=true] .lf-home,.lf-root[data-mode=run] .lf-settings,.lf-root[data-mode=ready] .lf-pause,.lf-root:is([data-mode=done],[data-mode=paused]) :is(.lf-pads,.lf-skip,.lf-hint){display:none}
 @media(pointer:coarse),(max-width:760px){
 .lf-pads button{pointer-events:auto;min-height:62px;min-width:60px;font-size:21px;padding:0 12px}
