@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import slip from './sound/slip.mp3';
 import forme from './sound/forme.mp3';
 import roller from './sound/roller.mp3';
@@ -39,7 +40,7 @@ class PressAudio {
           d[i] = seed / 2147483648;
         }
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+      void resumeGameAudio(this.ctx).catch(() => {});
       for (const path of [metal, lever, wood])
         if (!this.buffers.has(path)) void this.buffer(path).catch(() => {});
       this.ambience();

@@ -2,7 +2,7 @@ import { vault, weatherField } from './atmosphere';
 import * as T from 'three';
 import { city, HALF, offset, tunnel, water } from './roads';
 
-export function surface(scene: T.Scene) {
+export function surface(scene: T.Scene, phone = false) {
   const clock = { value: 0 },
     quality = { value: 1 },
     light = { value: 1 };
@@ -117,7 +117,7 @@ export function surface(scene: T.Scene) {
       const pos: number[] = [],
         info: number[] = [],
         idx: number[] = [];
-      const count = 22;
+      const count = phone ? 14 : 22;
       for (const p of r.p.slice(first, first + 61)) {
         const n = pos.length / 3;
         for (let j = 0; j <= count; j++) {
@@ -290,6 +290,9 @@ export function surface(scene: T.Scene) {
   function reflect(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, h: number, nearWater: boolean) {
     sky.position.copy(camera.position);
     bay.position.set(camera.position.x, 0, camera.position.z);
+    // All eight reflection views, shadows and the main camera observe
+    // the same pose. Only visibility and uniforms change between passes.
+    if (!scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
     bay.visible = road.visible = false;
     function capture(target: T.WebGLRenderTarget, vp: T.Matrix4, y: number) {
       cam.copy(camera);
@@ -306,7 +309,7 @@ export function surface(scene: T.Scene) {
       renderer.setRenderTarget(target);
       renderer.render(scene, cam);
     }
-    const width = quality.value ? 704 : 352;
+    const width = phone ? 320 : quality.value ? 704 : 352;
     if (mirror.width !== width) {
       mirror.setSize(width, (width * 9) / 16);
       pool.setSize(width, (width * 9) / 16);

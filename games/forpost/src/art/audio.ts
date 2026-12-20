@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 /** Local original sound bank. No hidden emitter coordinates are accepted by this mixer. */
 export const FORPOST_SOUNDS = ['carbine','shotgun','rifle','drone-fire','turret-fire','battery-fire','empty','reload-start','reload-end','barrier','smoke','repair','order','error','menu','build-start','build-complete','destroy','power-lost','transport-spawn','unload-start','unload-interrupted','unload-success','station-captured','respawn','overtime','operation-end','hit','engine-loop'] as const;
 export type ForpostSound = typeof FORPOST_SOUNDS[number];
@@ -26,7 +27,7 @@ export class ForpostAudio {
       this.effects.connect(this.master); this.interfaceGain.connect(this.master); this.master.connect(this.context.destination);
       this.configure(this.settings);
     }
-    if (this.context.state === 'suspended') await this.context.resume();
+    if (!this.settings.muted && this.settings.master > 0) await resumeGameAudio(this.context);
     if (!this.loaded) {
       const context = this.context;
       this.loaded = Promise.all(FORPOST_SOUNDS.map(async (name) => {

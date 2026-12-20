@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { asset } from './asset.js';
 
 // The first 24 four-beat bars of Under the Ice end in a rest before the split.
@@ -124,7 +125,7 @@ export const sound = {
       ambienceBus = ctx.createGain(); ambienceBus.connect(master);
       setLevels(); activate();
     }
-    if (!paused && ctx.state !== 'running') await ctx.resume().catch(() => {});
+    if (!paused) await resumeGameAudio(ctx).catch(() => {});
   },
   volume(musicValue, fxValue) {
     if (Number.isFinite(musicValue)) musicLevel = Math.max(0, Math.min(1, musicValue));
@@ -188,7 +189,7 @@ export const sound = {
   pause(value) {
     paused = Boolean(value);
     preview?.pause();
-    if (ctx) (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
+    if (ctx) (paused ? ctx.suspend() : resumeGameAudio(ctx)).catch(() => {});
   },
   async fx(name) {
     if (!ctx || paused || !(name in effectLevel) || effectsLevel === 0) return;

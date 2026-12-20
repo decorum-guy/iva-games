@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { phoneGraphics, phoneResolution } from './mobile';
 import { angle, at, clamp, city, dist, tunnel, offset, type Sample } from './roads';
 import { exhaustFrame } from './exhaust';
 import { specs, car, wheel, type Race } from './race';
@@ -9,9 +10,12 @@ import { shutter } from './shutter';
 import { surface } from './surface';
 
 export function view(canvas: HTMLCanvasElement) {
+  const phone = phoneGraphics(),
+    resolution = phoneResolution();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.12, 1450);
+  if (phone) scene.matrixWorldAutoUpdate = false;
   const test = import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams();
   const art = !test.has('flat'),
     hard = test.has('rigid');
@@ -28,7 +32,8 @@ export function view(canvas: HTMLCanvasElement) {
   renderer.shadowMap.enabled = art;
   renderer.shadowMap.type = T.PCFShadowMap;
   sun.castShadow = art;
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowSize = phone ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, { near: 1, far: 190, left: -40, right: 40, top: 40, bottom: -40 });
   sun.shadow.radius = 1.37;
   sun.shadow.normalBias = 0.018;
@@ -40,10 +45,20 @@ export function view(canvas: HTMLCanvasElement) {
     scene.add(lamp);
     return lamp;
   });
-  const land = surface(scene),
-    terrain = world(scene, land.field, land.sun);
+  const land = surface(scene, phone),
+    terrain = world(scene, land.field, land.sun, phone);
+  // Only the downward hemisphere of the paint probe needs this broad
+  // asphalt tone. Wet patches still use the real road mesh and wheel data.
+  const floor = phone
+    ? new T.Mesh(new T.PlaneGeometry(390, 390), new T.MeshBasicMaterial({ color: 0x1d1d21 }))
+    : null;
+  if (floor) {
+    floor.rotation.x = -Math.PI / 2;
+    floor.visible = false;
+    scene.add(floor);
+  }
   land.light.value = +art;
-  const env = new T.WebGLCubeRenderTarget(art && !matchMedia('(pointer: coarse)').matches ? 192 : 128, {
+  const env = new T.WebGLCubeRenderTarget(phone ? 96 : art ? 192 : 128, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
@@ -105,7 +120,7 @@ export function view(canvas: HTMLCanvasElement) {
     previousS = -10,
     trackIndex = 0;
   const wake = spray(scene);
-  const exposure = shutter(scene, camera, land.sun);
+  const exposure = shutter(scene, camera, land.sun, phone);
   const fumes = exhaustFrame();
   const models = new Map<number, ReturnType<typeof coupe>>();
   const paints = [0xda4216, 0x36526b, 0xe09025, 0xc4c7bc, 0x512c58, 0x137067, 0x991728];
@@ -114,7 +129,7 @@ export function view(canvas: HTMLCanvasElement) {
     if (!models.has(key))
       models.set(
         key,
-        coupe(scene, m, i ? paints[i] : [0xa63819, 0x234d86, 0x9a9e97][m], env.texture, fumes, i),
+        coupe(scene, m, i ? paints[i] : [0xa63819, 0x234d86, 0x9a9e97][m], env.texture, fumes, i, phone),
       );
     return models.get(key)!;
   }
@@ -185,7 +200,7 @@ export function view(canvas: HTMLCanvasElement) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       if (!w || !h) return;
-      if (!garage && dt > 0) {
+      if (!phone && !garage && dt > 0) {
         if (dt > 0.026) {
           slow += dt;
           fast = 0;
@@ -204,7 +219,9 @@ export function view(canvas: HTMLCanvasElement) {
           fast = 0;
         }
       }
-      const dpr = Math.min(devicePixelRatio, Math.sqrt(3600000 / (w * h))) * scale;
+      const dpr = phone
+        ? resolution(w, h, devicePixelRatio, dt)
+        : Math.min(devicePixelRatio, Math.sqrt(3600000 / (w * h))) * scale;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr))
         renderer.setSize(w * dpr, h * dpr, false);
       const narrow = clamp((1.35 - w / h) * 1.18);
@@ -267,7 +284,7 @@ export function view(canvas: HTMLCanvasElement) {
       }
       camera.updateProjectionMatrix();
       terrain.move(p.x, p.y, p.z, land.quality.value ? 490 : 350);
-      for (const m of models.values()) m.group.visible = false;
+      for (const m of models.values()) m.group.visible = m.reflection.visible = false;
       const visible = (garage ? [p] : r.grid).filter((v) => !v.finish || v === q);
       fumes.begin();
       for (const fit of land.fittings.value) fit.set(0, 0, 0, 0);
@@ -275,12 +292,16 @@ export function view(canvas: HTMLCanvasElement) {
         .filter((v) => dist(v, p) < 220)
         .map((v) => {
           const m = model(v.id, v.model);
-          const hot = m.update(v, dist(v, p), r.time, reduced);
+          const distance = dist(v, p);
+          const hot = m.update(v, distance, r.time, reduced);
+          // At this distance each wheel covers only a few pixels. The
+          // merged shell already includes tyres and working brake lights.
+          const distant = phone && distance > 54;
           const spec = specs[v.model];
           land.brakes.value[v.id] = +v.brake;
           land.fleet.value[v.id].set(v.x, -v.z, Math.cos(v.a), Math.sin(v.a));
           land.fittings.value[v.id].set(spec.width * 0.408, spec.base * 0.5, Math.abs(m.exhausts[0][0]), hot);
-          return m;
+          return { m, distant };
         });
       const line = r.mode === 'free' ? r.nav : r.route.line;
       const g = r.gates[q.gate] ?? (q.finish ? r.gates.at(-1) : undefined);
@@ -307,9 +328,9 @@ export function view(canvas: HTMLCanvasElement) {
       // Lock the moving shadow frustum to whole shadow texels.
       sun.target.position
         .applyMatrix4(lightInverse)
-        .multiplyScalar(2048 / 80)
+        .multiplyScalar(shadowSize / 80)
         .round()
-        .multiplyScalar(80 / 2048)
+        .multiplyScalar(80 / shadowSize)
         .applyMatrix4(lightBasis);
       sun.position.copy(sun.target.position).add(lightOffset);
       const inside = tunnel(p.road);
@@ -375,18 +396,29 @@ export function view(canvas: HTMLCanvasElement) {
       renderer.shadowMap.autoUpdate = false;
       const wet = inside < 1 || p.road.u < 562 || p.road.u > 854;
       terrain.outside.value = null;
-      for (const m of cars) m.reflection.visible = true;
+      for (const { m } of cars) m.reflection.visible = true;
+      terrain.reflections(true);
+      floor?.position.set(p.x, p.y - 0.03, -p.z);
       land.reflect(renderer, camera, p.y, wet);
-      cars[0].reflection.visible = false;
+      if (floor) {
+        floor.visible = true;
+        land.road.visible = land.bay.visible = false;
+      }
+      cars[0].m.reflection.visible = false;
       // Capture the same instant in every direction. A rolling face at
       // 60 Hz leaves the glass and clearcoat up to five frames behind.
       probe.position.set(p.x, p.y + 1.37, -p.z);
       probe.update(renderer, scene);
+      if (floor) {
+        floor.visible = false;
+        land.road.visible = land.bay.visible = true;
+      }
+      terrain.reflections(false);
       terrain.outside.value = env.texture;
       marker.visible = !garage;
-      for (const m of cars) {
-        m.reflection.visible = false;
-        m.group.visible = true;
+      for (const { m, distant } of cars) {
+        m.reflection.visible = m.reflection.castShadow = distant;
+        m.group.visible = !distant;
       }
       renderer.shadowMap.needsUpdate = true;
       wake(r, reset, !garage && !reduced, canvas.height);

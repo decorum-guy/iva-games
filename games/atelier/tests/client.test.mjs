@@ -1,4 +1,4 @@
-import {test} from 'vitest'
+import {test, vi} from 'vitest'
 import assert from 'node:assert/strict'
 import { play } from '../src/client.ts'
 import { Deadline, Journal, line, press } from '../src/runtime.ts'
@@ -30,10 +30,14 @@ test('independent pointers commit inside the target and cancel on blur, lost cap
     press(right, scope.signal, () => events.push('R'))
     const down = id => ({ button: 0, pointerId: id })
     const up = id => ({ pointerId: id, clientX: 24, clientY: 24 })
+    // Cancelling touchstart would also suppress Safari's audio unlock.
+    assert.equal(right.dispatchEvent(new Event('touchstart', {cancelable: true})), true)
     instrument(left, 'pointerdown', down(1))
     instrument(right, 'pointerdown', down(2))
     instrument(left, 'pointercancel', up(1))
     instrument(right, 'pointerup', up(2))
+    instrument(right, 'click', { detail: 1 })
+    assert.deepEqual(events, ['R'])
     instrument(left, 'pointerup', up(1))
     instrument(left, 'pointerdown', down(3))
     instrument(window, 'blur')
@@ -51,6 +55,44 @@ test('independent pointers commit inside the target and cancel on blur, lost cap
   } finally {
     delete globalThis.window
     delete globalThis.document
+  }
+})
+
+test('first touch preserves iOS activation even if the command immediately disables the button', () => {
+  const b = new Button(), scope = new AbortController()
+  let taps = 0, cancel
+  const touch = { pointerType: 'touch', button: 0, pointerId: 1, clientX: 24, clientY: 24 }
+  const tap = () => {
+    instrument(b, 'pointerdown', touch)
+    instrument(b, 'pointerup', touch)
+  }
+  vi.useFakeTimers()
+  vi.stubGlobal('navigator', {userActivation: {isActive: false}})
+  try {
+    press(b, scope.signal, () => { taps++; b.disabled=true }, fn => { cancel=fn })
+    tap()
+    assert.equal(b.disabled, false)
+    instrument(b, 'click', {detail: 1})
+    assert.equal(taps, 1)
+    b.disabled = false
+    vi.advanceTimersByTime(240)
+    assert.equal(taps, 1)
+    tap()
+    cancel()
+    vi.advanceTimersByTime(240)
+    assert.equal(taps, 1)
+    tap()
+    vi.advanceTimersByTime(240)
+    instrument(b, 'click', {detail: 1})
+    assert.equal(taps, 2)
+    b.disabled = false
+    tap()
+    scope.abort()
+    vi.advanceTimersByTime(240)
+    assert.equal(taps, 2)
+  } finally {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
   }
 })
 

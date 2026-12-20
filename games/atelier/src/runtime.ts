@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 export type Locale = 'ru' | 'en'
 export type Snapshot={match:string;seat:number;board:{revision:number};remaining:number|null;events:unknown[]}
 export type Options = {
@@ -93,10 +94,20 @@ export function listen<K extends keyof WindowEventMap>(signal: AbortSignal, type
   window.addEventListener(type, fn, { signal })
 }
 export function press(button: HTMLButtonElement, signal: AbortSignal, action: () => void, registerCancel?: (cancel: () => void) => void) {
-  // The pointer handlers below commit on release. Suppress the second, compatibility tap in WebKit.
-  button.addEventListener('touchstart', e => e.preventDefault(), {signal, passive:false})
+  // Don't cancel touchstart. Safari may only grant user activation on
+  // the following click. Disabling a control on pointerup would drop it.
+  let pending: ReturnType<typeof setTimeout> | undefined
+  function confirm() {
+    clearTimeout(pending)
+    pending = undefined
+    if (!signal.aborted && !button.disabled) action()
+  }
   const pointers = new Map<number, {clientX: number; clientY: number}>()
-  const cancel = () => pointers.clear()
+  function cancel() {
+    pointers.clear()
+    clearTimeout(pending)
+    pending = undefined
+  }
   button.addEventListener('pointerdown', event => {
     if (event.button !== 0 || button.disabled) return
     pointers.set(event.pointerId, {clientX: event.clientX, clientY: event.clientY})
@@ -117,13 +128,21 @@ export function press(button: HTMLButtonElement, signal: AbortSignal, action: ()
     // iOS Safari can report (0, 0) at touch release. A drag still ends at its last move.
     const point = event.pointerType === 'touch' && event.clientX === 0 && event.clientY === 0 ? last : event
     const rect = button.getBoundingClientRect()
-    if (point.clientX >= rect.left && point.clientX <= rect.right &&
-        point.clientY >= rect.top && point.clientY <= rect.bottom) action()
+    if (point.clientX < rect.left || point.clientX > rect.right ||
+        point.clientY < rect.top || point.clientY > rect.bottom) return
+    if (event.pointerType === 'touch' && globalThis.navigator?.userActivation?.isActive === false) {
+      // The native click normally arrives in the same frame. Preserve
+      // multi-finger releases, for which the browser may omit the click.
+      clearTimeout(pending)
+      pending = setTimeout(confirm, 120)
+    } else action()
   }, { signal })
   for (const name of ['pointercancel', 'lostpointercapture'] as const) {
     button.addEventListener(name, event => { pointers.delete(event.pointerId) }, { signal })
   }
-  button.addEventListener('click', event => { if (event.detail === 0) action() }, { signal })
+  button.addEventListener('click', event => {
+    if (pending !== undefined || event.detail === 0) confirm()
+  }, { signal })
   if (registerCancel) registerCancel(cancel)
   else {
     listen(signal, 'blur', cancel)
@@ -145,7 +164,7 @@ export class Sound {
         this.bus.gain.value = 0.48
         this.bus.connect(this.context.destination)
       }
-      if (this.context.state === 'suspended') void this.context.resume().catch(() => {})
+      void resumeGameAudio(this.context).catch(() => {})
     } catch { /* Audio is optional. */ }
   }
   mute(enabled: boolean): void {

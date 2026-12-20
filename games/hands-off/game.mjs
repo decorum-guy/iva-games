@@ -1,4 +1,4 @@
-export function mount(root,english,cake){
+export function mount(root,english,cake,resume){
 const T=(ru,en)=>english?en:ru
 const life=new AbortController()
 const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:life.signal})
@@ -353,10 +353,10 @@ function ui(){
 function start(v){el('album').replaceChildren();two=v;mode='run';score=[0,0];shots=0;round=0;paused=false;keys.clear();setup();ui();say(T('Хватай вишню!','Grab the cherry!'));sound(526,.15)}
 function home(){el('album').replaceChildren();mode='menu';round=0;paused=false;score=[0,0];shots=0;keys.clear();setup();ui();say(T('Вишня в центре','Cherry in the middle'))}
 function pause(){if(mode==='menu'||mode==='won')return;paused=!paused;keys.clear();drag.on=false;ui()}
-function prime(){try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{ /* The game also runs without an audio device. */ }}
+function prime(){if(muted)return;try{audio??=new AudioContext();if(resume)resume(audio).catch(()=>{});else if(audio.state!=='running')audio.resume().catch(()=>{})}catch{ /* The game also runs without an audio device. */ }}
 el('solo').onclick=()=>start(false);el('duo').onclick=()=>start(true)
 el('menu').onclick=home;el('pause').onclick=pause
-el('music').onclick=()=>{muted=!muted;el('music').textContent=muted?T('♫ Звук выкл.','♫ Sound off'):T('♫ Звук вкл.','♫ Sound on');el('music').setAttribute('aria-pressed',String(!muted));sound()}
+el('music').onclick=()=>{muted=!muted;if(!muted)prime();el('music').textContent=muted?T('♫ Звук выкл.','♫ Sound off'):T('♫ Звук вкл.','♫ Sound on');el('music').setAttribute('aria-pressed',String(!muted));sound()}
 listen(document,'keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return
  prime()

@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { Effect, Race } from './race';
 import { stormAt, clamp } from './race';
 
@@ -358,7 +359,7 @@ export function soundtrack() {
   return {
     cue,
     update,
-    play: () => void ac.resume().catch(() => {}),
+    play: () => void resumeGameAudio(ac).catch(() => {}),
     stop: () => void ac.suspend().catch(() => {}),
     dispose: () => void ac.close().catch(() => {}),
   };

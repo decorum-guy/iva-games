@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { HotelView } from '../types';
 /** Original, locally synthesised score and foley. No downloads, recordings or telemetry. */
 export class HotelAudio {
@@ -18,7 +19,7 @@ export class HotelAudio {
       this.master.gain.value = this.enabled ? this.volume : 0;
       this.master.connect(this.context.destination);
     }
-    if (this.context.state === 'suspended') await this.context.resume();
+    if (this.enabled && this.volume > 0) await resumeGameAudio(this.context);
   }
   setEnabled(v: boolean) {
     if (v && !this.enabled) this.synchronizeEvents = true;

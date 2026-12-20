@@ -1,3 +1,4 @@
+import { reflectedStreet } from './reflectedStreet';
 import { kiosk, pierWalk } from './promenade';
 import { coastline } from './capes';
 import { ridges } from './atmosphere';
@@ -143,7 +144,11 @@ function tunnelLining(solid: T.MeshStandardMaterial) {
   return panel;
 }
 
-export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
+export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3, phone = false) {
+  const street = new T.Group();
+  scene.add(street);
+  const reflected = phone ? reflectedStreet(scene) : undefined;
+  let bough = 0;
   let seed = 1979;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(),
@@ -184,7 +189,8 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
     glow = false,
     section?: number[],
   ) {
-    const cell = g === leaf || g === trunk || g === rock || g === tuft || g === spray ? 96 : 185;
+    const foliage = g === leaf || g === trunk || g === rock || g === tuft || g === spray;
+    const cell = phone ? (foliage ? 72 : 98) : foliage ? 96 : 185;
     const id = [g.id, !!section, glow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join();
     let batch = batches.get(id);
     if (!batch) batches.set(id, (batch = { g, glow, items: [], sections: [] }));
@@ -193,6 +199,21 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
     dummy.updateMatrix();
     if (section) batch.sections.push(...section);
     batch.items.push(...dummy.matrix.elements, c);
+    if (reflected) {
+      if (g === leaf || g === spray) {
+        if (++bough % 9 === 0) {
+          dummy.scale.set(w * 1.14, h * 0.86, w);
+          dummy.updateMatrix();
+          reflected.put(dummy.matrix, 0x233d1d, true);
+        }
+      } else if (
+        g === trunk
+          ? w > 0.25
+          : g !== tuft && g !== pane && (Math.abs(w * h * d) > 4 || Math.max(w * h, w * d, h * d) > 10)
+      ) {
+        reflected.put(dummy.matrix, c, g === rock);
+      }
+    }
   }
   function block(
     p: Sample,
@@ -270,11 +291,12 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
     if (i % 4 === 1) fir(p, k * (16 + rand() * 3.2));
   }
   const hills = new T.Group();
+  const ridgelines: T.Mesh[] = [];
   for (let layer = 0; layer < 3; layer++) {
     const verts: number[] = [],
       colors: number[] = [],
       idx: number[] = [];
-    const count = 1536;
+    const count = phone ? 768 : 1536;
     for (let i = 0; i <= count; i++) {
       const phi = (2 * Math.PI * i) / count;
       // A periodic height field keeps the horizon closed. Offset each
@@ -342,10 +364,27 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
         'varying vec3 slope;uniform sampler2D field;uniform float mist; uniform vec3 glint;\n' +
         shader.fragmentShader.replace('#include <opaque_fragment>', ridges);
     };
-    hills.add(new T.Mesh(geo, m));
+    const main = new T.Mesh(geo, m);
+    hills.add(main);
+    if (reflected) {
+      // The same ridge line, sampled at the angular resolution of a reflection.
+      const indices: number[] = [];
+      for (let i = 4; i <= count; i += 4)
+        for (const j of [5, 10]) {
+          const v = i * 11 + j;
+          indices.push(v - 49, v - 5, v, v - 49, v, v - 44);
+        }
+      const silhouette = new T.BufferGeometry();
+      for (const key of ['position', 'normal', 'color']) silhouette.setAttribute(key, geo.getAttribute(key));
+      silhouette.setIndex(indices);
+      const strip = new T.Mesh(silhouette, m);
+      reflected.root.add(strip);
+      strip.position.copy(hills.position);
+      ridgelines.push(strip);
+    }
   }
-  scene.add(hills);
-  coastline(scene, field);
+  street.add(hills);
+  coastline(street, field);
   // The western breakwater is visible from the promenade and the old town.
   const pier = at(city.roads.AB, 0);
   const roof = roofForm(),
@@ -956,11 +995,15 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
     items.length = 0;
     mesh.castShadow = mesh.receiveShadow = !glow;
     mesh.computeBoundingSphere();
-    scene.add(mesh);
+    mesh.matrixAutoUpdate = false;
+    street.add(mesh);
     cells.push(mesh);
   }
+  reflected?.finish();
   function move(x: number, y: number, z: number, range: number) {
     hills.position.set(x * 0.964 + 48, y * 0.25, -z * 0.964 + 18);
+    reflected?.move(x, z);
+    for (const m of ridgelines) m.position.copy(hills.position);
     for (const m of cells) {
       const b = m.boundingSphere!;
       const reach =
@@ -971,8 +1014,25 @@ export function world(scene: T.Scene, field: T.Texture, sun: T.Vector3) {
             : m.geometry === rock
               ? 300
               : range;
-      m.visible = Math.hypot(x - b.center.x, z + b.center.z) < reach + b.radius;
+      const limit = phone
+        ? Math.min(
+            reach,
+            m.geometry === tuft
+              ? 58
+              : m.geometry === leaf || m.geometry === spray
+                ? 156
+                : m.geometry === cube || m.geometry === pane
+                  ? range
+                  : 310,
+          )
+        : reach;
+      m.visible = (x - b.center.x) ** 2 + (z + b.center.z) ** 2 < (limit + b.radius) ** 2;
     }
   }
-  return { move, outside };
+  function reflections(active: boolean) {
+    if (!reflected) return;
+    reflected.root.visible = active;
+    street.visible = !active;
+  }
+  return { move, outside, reflections };
 }

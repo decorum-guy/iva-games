@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { useEffect, useRef, useState } from 'react';
 import { worldPosition } from '../core/geometry';
 import type { ShiftView } from '../core/types';
@@ -8,8 +9,10 @@ export function unlockAudio() {
   if (typeof AudioContext === 'undefined') return;
   try {
     context ??= new AudioContext();
-    if (context.state !== 'running') void context.resume().then(() => window.dispatchEvent(new Event('shift-audio-ready'))).catch(() => {});
-    else window.dispatchEvent(new Event('shift-audio-ready'));
+    const ready = () => window.dispatchEvent(new Event('shift-audio-ready'));
+    const running = context.state === 'running';
+    if (running) ready();
+    void resumeGameAudio(context).then(() => { if (!running) ready(); }).catch(() => {});
   } catch { /* Audio availability does not stop a match. */ }
 }
 async function buffer(name: string): Promise<AudioBuffer> {

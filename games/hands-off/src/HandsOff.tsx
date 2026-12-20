@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import {useLayoutEffect, useRef} from 'react'
 import cake from '../fraisier.webp'
 import {mount} from '../game.mjs'
@@ -13,7 +14,7 @@ export default function HandsOff({lang}:{lang:'ru'|'en'}) {
     const title = document.title
     document.title = (lang === 'ru' ? 'Руки прочь!' : 'Hands Off!') + ' · Iva Games'
     root.innerHTML = '<style>'+style+'</style><div class="surface">'+(lang==='en'?english:russian)+'</div>'
-    const dispose = mount(root,lang==='en',cake)
+    const dispose = mount(root,lang==='en',cake,resumeGameAudio)
     return () => {dispose();root.replaceChildren();document.title=title}
   }, [lang])
   return <div data-hands-off="" ref={ref} lang={lang}/>

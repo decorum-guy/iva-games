@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { cards, lanes, type Beat } from './rules'
 export type T = (ru: string, en: string) => string
 export function describe(b: Beat, t: T) {
@@ -86,7 +87,7 @@ export function sound(kind: Beat['type'] | 'select' | 'end', enabled: boolean) {
   if (!enabled || !window.AudioContext) return
   try {
     ctx ??= new AudioContext()
-    if (ctx.state === 'suspended') void ctx.resume()
+    void resumeGameAudio(ctx).catch(() => {})
     const ac = ctx
     const tone = (
       hz: number,

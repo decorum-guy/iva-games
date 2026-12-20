@@ -5,6 +5,7 @@
   "type": "module",
   "exports": { "./client": "./src/Game.tsx", "./cover.webp": "./src/cover.webp" },
   "dependencies": {
+    "@iva-games/session-kit": "0.1.0",
     "@fontsource-variable/cormorant-garamond": "^5.3.0",
     "react": "^19.3.1",
     "three": "^0.187.0"

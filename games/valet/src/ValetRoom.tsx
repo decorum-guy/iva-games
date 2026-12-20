@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { useLayoutEffect, useRef } from 'react'
 import template from '../index.html?raw'
 import style from '../style.css?raw'
@@ -58,6 +59,7 @@ export default function ValetRoom(props: Props) {
       }
     } : undefined
     game.current = mountValet(root, {
+      resumeGameAudio,
       room, lang:latest.current.lang, images:{court,fleet},
       invite: lang => latest.current.invite?.(lang) ?? Promise.resolve(false),
     })

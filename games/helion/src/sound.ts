@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 // The same cues can be measured offline without attaching speakers.
 export type Cue = 'trade' | 'hot' | 'mirror' | 'fold' | 'turn' | 'finish' | 'dark' | 'tap' | 'cash' | 'power';
 const notes: Record<Cue, number[]> = {
@@ -47,7 +48,7 @@ export class Sound {
       return;
     try {
       this.ctx ??= new AudioContext();
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+      void resumeGameAudio(this.ctx).catch(() => {});
     } catch {
       return;
     }
