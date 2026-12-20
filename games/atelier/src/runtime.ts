@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 export type Locale = 'ru' | 'en'
 export type Snapshot={match:string;seat:number;board:{revision:number};remaining:number|null;events:unknown[]}
 export type Options = {
@@ -145,7 +146,7 @@ export class Sound {
         this.bus.gain.value = 0.48
         this.bus.connect(this.context.destination)
       }
-      if (this.context.state === 'suspended') void this.context.resume().catch(() => {})
+      void resumeGameAudio(this.context).catch(() => {})
     } catch { /* Audio is optional. */ }
   }
   mute(enabled: boolean): void {

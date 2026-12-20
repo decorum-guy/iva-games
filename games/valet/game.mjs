@@ -1,6 +1,6 @@
 import {actor,seat,dist,aim,play,over,winners,lesson,start,bot,owners,MAX,Hz} from './rules.mjs'
 import {artist,paint,sign,point,shotCamera} from './draw.mjs'
-import {unlock,sound} from './audio.mjs'
+import {unlock,sound,closeAudio} from './audio.mjs'
 // The same rules, animation and controls serve a standalone page and a mounted portal game.
 export function mountValet(root,options={}){
 const life=new AbortController()
@@ -36,7 +36,7 @@ function lang(){
 }
 $('lang').onclick=()=>{english=!english;localStorage.setItem('riviera.lang',english?'en':'ru');lang()}
 $('vol').value=read('riviera.volume')??55
-function audio(){unlock(+$('vol').value/100)}
+function audio(){unlock(+$('vol').value/100,options.resumeGameAudio)}
 $('vol').oninput=()=>{localStorage.setItem('riviera.volume',$('vol').value);audio();sound('tap')}
 listen('pointerdown',audio)
 function notice(msg){
@@ -584,6 +584,7 @@ if(standalone)listen('hashchange',()=>location.hash?connect(location.hash.slice(
 return {
  refresh,
  dispose(){
+  closeAudio()
   epoch++;online=false
   life.abort()
   resize.disconnect()

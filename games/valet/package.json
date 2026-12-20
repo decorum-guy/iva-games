@@ -9,6 +9,7 @@
     "./runtime": "./portal.mjs"
   },
   "dependencies": {
+    "@iva-games/session-kit": "0.1.0",
     "react": "^19.3.1"
   }
 }

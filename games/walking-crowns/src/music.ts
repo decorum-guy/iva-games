@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { Cast } from './folk';
 import { HZ, type Family, type Tale, type Valley } from './model';
 import { dist } from './geometry';
@@ -272,7 +273,7 @@ export class StreetMusic {
   unlock(){
     if(!this.enabled || this.suppressed)return;
     this.prime();
-    if(this.ctx?.state==='suspended')void this.ctx.resume().catch(()=>{});
+    if(this.ctx)void resumeGameAudio(this.ctx).catch(()=>{});
   }
   mute(disabled:boolean){
     this.enabled=!disabled;

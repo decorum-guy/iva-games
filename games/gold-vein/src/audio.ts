@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { type Mine, air, lake, HZ, near, X } from './mine';
 // All voices, including delays, feed the same gain. QA disconnects the destination.
 export function sound() {
@@ -17,10 +18,11 @@ export function sound() {
     if (!enabled || !window.AudioContext) return;
     try {
       if (ctx) {
-        if (ctx.state === 'suspended') void ctx.resume();
+        void resumeGameAudio(ctx).catch(() => {});
         return;
       }
       ctx = new AudioContext();
+      void resumeGameAudio(ctx).catch(() => {});
       const c = ctx;
       bus = c.createGain();
       bus.gain.value = 0.45;

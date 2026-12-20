@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PublicNews, TerritoryHistoryEntry, TerritoryView } from '@iva-games/district/territorial';
 
@@ -158,7 +159,7 @@ class DistrictAudioPlayer {
         for (const gain of Object.values(this.gains)) gain.connect(this.context.destination);
         this.setSettings(this.settings);
       }
-      await this.context.resume();
+      await resumeGameAudio(this.context);
       return !this.destroyed && this.context.state === 'running';
     } catch { return false; }
   }

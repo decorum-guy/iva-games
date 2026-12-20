@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { TyagaView } from '../core/types';
 
 const CUES: Record<string, string> = { jump: 'jump', land: 'land', attach: 'attach', strap: 'strap', detach: 'detach', repair: 'repair', checkpoint: 'checkpoint', vote: 'vote', success: 'success', finish: 'success', damage: 'cargo-damage', lost: 'cargo-lost', 'cargo-lost': 'cargo-lost', 'rope-break': 'rope-break', 'deck-unfold': 'deck-unfold', unpack: 'impact-metal', 'anchor-installed': 'attach', jack: 'jack', splash: 'splash', brake: 'brake', 'impact-wood': 'impact-wood', 'wind-gust': 'wind-gust' };
@@ -23,7 +24,7 @@ export class TyagaAudio {
       const limiter = this.context.createDynamicsCompressor(); limiter.threshold.value = -12; limiter.knee.value = 12; limiter.ratio.value = 5; this.master.connect(limiter); limiter.connect(this.context.destination);
       this.setPreferences(this.muted, this.volume);
     }
-    await this.context.resume();
+    if (!this.muted && this.volume > 0) await resumeGameAudio(this.context);
   }
   setPreferences(muted: boolean, volume: number) { this.muted = muted; this.volume = volume; if (this.master && this.context) this.master.gain.setTargetAtTime(muted ? 0 : volume * .55, this.context.currentTime, .035); }
   private buffer(name: string) {

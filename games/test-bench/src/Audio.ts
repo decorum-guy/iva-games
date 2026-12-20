@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { BenchEvent } from './types';
 
 export interface BenchSoundState {
@@ -35,7 +36,7 @@ export class BenchAudio {
       this.musicGain = this.context.createGain(); this.musicGain.gain.value = this.musicVolume; this.musicGain.connect(this.master);
       document.addEventListener('visibilitychange', this.visibilityHandler);
     }
-    if (this.context.state === 'suspended') await this.context.resume();
+    if (this.volume > 0) await resumeGameAudio(this.context);
     void this.ensureLoop('workshop'); void this.ensureLoop('music', true);
     this.update(this.state);
   }

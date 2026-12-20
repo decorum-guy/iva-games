@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { Player, State } from './engine';
 
 // Three original loops. Brass and drums enter separately as the parade grows.
@@ -29,7 +30,7 @@ export class Orchestra {
         this.bus.connect(this.ctx.destination);
       }
       this.enabled = true;
-      void this.ctx.resume().catch(() => {
+      void resumeGameAudio(this.ctx).catch(() => {
         this.enabled = false;
       });
     } catch {

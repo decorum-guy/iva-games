@@ -12,6 +12,7 @@
     "test:browser": "node qa-browser.mjs"
   },
   "dependencies": {
+    "@iva-games/session-kit": "0.1.0",
     "three": "^0.187.0"
   }
 }

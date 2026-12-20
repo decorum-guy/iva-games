@@ -1,10 +1,15 @@
 let context,gain
-export function unlock(volume){
+export function unlock(volume,resume){
  if(!window.AudioContext)return
  context??=new AudioContext()
  if(!gain){gain=context.createGain();gain.connect(context.destination)}
  gain.gain.value=volume*.32
- if(context.state==='suspended')context.resume().catch(()=>{})
+ if(volume>0){if(resume)resume(context).catch(()=>{});else if(context.state!=='running')context.resume().catch(()=>{})}
+}
+export function closeAudio(){
+ const c=context
+ context=gain=undefined
+ if(c&&c.state!=='closed')void c.close().catch(()=>{})
 }
 function note(a,b,time,level,type='sine',delay=0){
  if(!gain)return

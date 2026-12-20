@@ -2,12 +2,13 @@ import * as T from 'three';
 
 // Short radial exposure for the periphery, with a stationary optical
 // response for the centre. Work in display space before the separate HUD.
-export function shutter(scene: T.Scene, camera: T.PerspectiveCamera, sun: T.Vector3) {
+export function shutter(scene: T.Scene, camera: T.PerspectiveCamera, sun: T.Vector3, phone = false) {
   const speed = { value: 0 };
   const source = { value: new T.FramebufferTexture(1, 1) };
   const size = new T.Vector2();
   const solar = new T.Vector3();
   const material = new T.ShaderMaterial({
+    defines: { BLUR_STEPS: phone ? 3 : 5, HALO_STEPS: phone ? 4 : 6 },
     uniforms: { speed, source, solar: { value: solar }, resolution: { value: size } },
     depthWrite: false,
     depthTest: false,
@@ -33,23 +34,33 @@ export function shutter(scene: T.Scene, camera: T.PerspectiveCamera, sun: T.Vect
       vec2 pixel=1./resolution;
       vec3 c=texture2D(source,v).rgb;
       vec3 sum=c*2.;
-      for(int j=1;j<=5;j++){
-        sum+=texture2D(source,v+stepUV*(float(j)*.60)).rgb;
-        sum+=texture2D(source,v-stepUV*(float(j)*.60)).rgb;
-      }
-      vec3 film=sum/12.;
+      // Do not resample the centre of the frame for zero motion.
+      if(edge*speed>.001){
+        for(int j=1;j<=BLUR_STEPS;j++){
+          sum+=texture2D(source,v+stepUV*(float(j)*3./float(BLUR_STEPS))).rgb;
+          sum+=texture2D(source,v-stepUV*(float(j)*3./float(BLUR_STEPS))).rgb;
+        }
+        sum/=float(2*BLUR_STEPS+2);
+      }else sum=c;
+      vec3 film=sum;
       vec3 halo=vec3(0.);
       vec3 neighbours=vec3(0.);
       vec2 d=vec2(.98,.19);
       float radius=clamp(resolution.y/720.,.76,1.81);
-      for(int i=0;i<6;i++){
+      for(int i=0;i<HALO_STEPS;i++){
         vec3 nearTap=texture2D(source,v+d*pixel*radius*.93).rgb;
         neighbours+=nearTap;
         halo+=shine(nearTap)+shine(texture2D(source,v+pixel*d*(radius*3.71)).rgb)*.73;
+        #if HALO_STEPS == 4
+        d=vec2(-d.y,d.x);
+        #else
         d=mat2(.5,.866025,-.866025,.5)*d;
+        #endif
       }
-      float soft=smoothstep(.14,.43,length(c-neighbours/6.));
-      film=mix(film,neighbours/6.,(.064+.139*soft)*(1.-edge*speed));
+      neighbours/=float(HALO_STEPS);
+      halo*=6./float(HALO_STEPS);
+      float soft=smoothstep(.14,.43,length(c-neighbours));
+      film=mix(film,neighbours,(.064+.139*soft)*(1.-edge*speed));
       vec2 axis=v-.5;
       float falloff=1.-.485*dot(axis,axis);
       vec3 linear=film*film;

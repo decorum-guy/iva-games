@@ -42,7 +42,9 @@ export function coupe(
   environment: T.Texture,
   fumes: ReturnType<typeof exhaustFrame>,
   slot: number,
+  phone = false,
 ) {
+  const compact = phone && !!slot;
   const spec = specs[model],
     gt = model === 2,
     muscle = model === 1;
@@ -208,11 +210,27 @@ export function coupe(
     l: number,
     r = 0.012,
   ) {
-    return mesh(p, r > 0.01 ? new RoundedBoxGeometry(w, h, l, 1, r) : new T.BoxGeometry(w, h, l), m, x, y, z);
+    return mesh(
+      p,
+      !compact && r > 0.01 ? new RoundedBoxGeometry(w, h, l, 1, r) : new T.BoxGeometry(w, h, l),
+      m,
+      x,
+      y,
+      z,
+    );
   }
   function strip(p: T.Object3D, m: T.Material, pts: number[][], radius = 0.012) {
     const curve = new T.CatmullRomCurve3(pts.map((a) => new V(...a)));
-    return mesh(p, new T.TubeGeometry(curve, Math.max(8, pts.length * 2), radius, 7), m);
+    return mesh(
+      p,
+      new T.TubeGeometry(
+        curve,
+        compact ? Math.max(4, pts.length) : Math.max(8, pts.length * (phone ? 1 : 2)),
+        radius,
+        compact ? 3 : phone ? 5 : 7,
+      ),
+      m,
+    );
   }
   function panels(rows: number[][][], m: T.Material) {
     const pos = rows.flat(2),
@@ -232,8 +250,14 @@ export function coupe(
   const half = spec.width / 2,
     length = spec.length / 2,
     axle = spec.base / 2;
-  const line = (steps: number, fn: (t: number) => number[]) =>
-    Array.from({ length: steps + 1 }, (_, i) => fn(i / steps));
+  const line = (steps: number, fn: (t: number) => number[]) => {
+    const n = compact
+      ? Math.max(3, Math.round(steps * 0.37))
+      : phone
+        ? Math.max(4, Math.round(steps * 0.74))
+        : steps;
+    return Array.from({ length: n + 1 }, (_, i) => fn(i / n));
+  };
   const rounded = (v: number) => Math.exp(-v * v);
   const shell = mat(0x242730, 0.06, 0.56),
     lens = mat(0x841011, 0.255, 0.148),
@@ -290,7 +314,7 @@ export function coupe(
       d,
     ];
   };
-  const steps = 128;
+  const steps = compact ? 40 : phone ? 88 : 128;
   const sections = Array.from({ length: steps + 1 }, (_, i) => length * ((i * 2) / steps - 1));
   for (const sign of [-1, 1])
     for (const edge of [-1, 1]) {
@@ -842,13 +866,13 @@ export function coupe(
       strip(
         body,
         paint,
-        vent.map((row) => row[6]),
+        vent.map((row) => row[row.length - 1]),
         0.018,
       );
       strip(
         body,
         smoked,
-        vent.map((row) => row[2]),
+        vent.map((row) => row[Math.round((row.length - 1) / 3)]),
         0.012,
       );
     }
@@ -989,6 +1013,9 @@ export function coupe(
     bolt.rotation.y = k * 0.062;
   }
   batch(body);
+  if (phone)
+    for (const part of body.children)
+      if (part instanceof T.Mesh) part.castShadow = part.material === paint || part.material === glass;
   const reflection = reflectionBody(body, model, stop, led, paint, glass, shell, head);
   scene.add(reflection.mesh);
   mesh(body, new T.PlaneGeometry(0.498, 0.124), plate, 0, plateY, length + 0.049);
@@ -1007,11 +1034,34 @@ export function coupe(
     group.add(carrier);
     if (index > 1) return { carrier, rim: new T.Group() };
     const rim = new T.Group();
+    if (compact) {
+      // A distant wheel still steers and spins. A single tyre, machined
+      // face and five radial ribs replace drilled rotors and hub hardware.
+      mesh(carrier, new T.CylinderGeometry(0.339, 0.339, 0.25, 20), rubber).rotation.z = Math.PI / 2;
+      mesh(rim, new T.CylinderGeometry(0.237, 0.237, 0.018, 16), shell, side * 0.13).rotation.z = Math.PI / 2;
+      for (let j = 0; j < 5; j++) {
+        const a = (j * 2 * Math.PI) / 5;
+        box(
+          rim,
+          chrome,
+          side * 0.144,
+          0.11 * Math.cos(a),
+          0.11 * Math.sin(a),
+          0.022,
+          0.231,
+          0.04,
+        ).rotation.x = a;
+      }
+      batch(rim);
+      for (const part of rim.children) part.castShadow = false;
+      return { carrier, rim };
+    }
     // The lathe axis follows the half shaft. Tyre crown, water channels,
     // bead, drop centre and the two machined lips have different profiles.
     const lathe = (m: T.Material, profile: number[][]) => {
       const section = profile.map(([x, r]) => new T.Vector2(r, x));
-      mesh(rim, new T.LatheGeometry(section, slot ? 40 : 72), m).rotation.z = (-side * Math.PI) / 2;
+      mesh(rim, new T.LatheGeometry(section, phone ? 40 : slot ? 40 : 72), m).rotation.z =
+        (-side * Math.PI) / 2;
     };
     const grooves: number[][] = [];
     for (const channel of [-0.068, -0.024, 0.024, 0.068]) {

@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { Signal } from './core/river';
 import { random } from './geometry';
 
@@ -77,7 +78,7 @@ export class RiverSound {
       try { this.launch(); } catch { return; }
     }
     if(!this.ctx||!this.volume) return;
-    if(enable) void this.ctx.resume().catch(()=>undefined);
+    if(enable) void resumeGameAudio(this.ctx).catch(()=>undefined);
     this.volume.gain.setTargetAtTime(enable?.73:0,this.ctx.currentTime,.042);
     if(this.active===enable) return;
     this.active=enable;

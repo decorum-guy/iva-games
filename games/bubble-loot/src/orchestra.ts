@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import { clamp, HZ } from './contact';
 import { big, dice, type Scene } from './resort';
 import { cargoOf, duration, type Cue, type World } from './voyage';
@@ -353,7 +354,7 @@ export class Sound {
     this.prepare();
     const ctx=this.context;
     if(!ctx)return;
-    if(!this.primed||ctx.state!=='running')void ctx.resume().catch(()=>{});
+    if(!this.primed||ctx.state!=='running')void resumeGameAudio(ctx).catch(()=>{});
     if(!this.primed){this.score?.start();this.primed=true;this.level();}
   }
   private level(){

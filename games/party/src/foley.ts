@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 import type { Id } from './meta'
 
 const themes: Record<Id, number[]> = {
@@ -174,7 +175,7 @@ export class Player {
       delay.connect(tail)
       tail.connect(c.destination)
     }
-    void this.c.resume().catch(() => {})
+    void resumeGameAudio(this.c).catch(() => {})
     window.clearInterval(this.timer)
     if (music)
       this.timer = window.setInterval(

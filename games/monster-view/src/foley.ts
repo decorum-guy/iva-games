@@ -1,3 +1,4 @@
+import { resumeGameAudio } from '@iva-games/session-kit/audio';
 // Original miniature band. The unit of the score is a millisecond of the
 // authoritative film. Neither sound nor RAF completion advances a walk.
 import { contacts } from './art/motion'
@@ -211,7 +212,7 @@ export class Band {
         return
       }
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined)
+    void resumeGameAudio(this.ctx).catch(() => undefined)
   }
 
   prepare(events: Cue[]) {

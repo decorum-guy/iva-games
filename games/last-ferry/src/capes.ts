@@ -14,7 +14,7 @@ const capes = [
   [1675, 781, 93, 67, 29],
 ];
 
-function beacon(scene: T.Scene, x: number, y: number, north: number) {
+function beacon(scene: T.Object3D, x: number, y: number, north: number) {
   const parts: T.BufferGeometry[] = [];
   const stone = 0xc6bdb1,
     iron = 0x343338,
@@ -95,7 +95,7 @@ function conifers(rand: () => number) {
   return map;
 }
 
-export function coastline(scene: T.Scene, field: T.Texture) {
+export function coastline(scene: T.Object3D, field: T.Texture) {
   // Separate seed keeps the street trees and building variants stable.
   let seed = 812178;
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
