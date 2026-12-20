@@ -85,11 +85,14 @@ it.each(['absent', 'rejected'])(
 );
 it('does not connect a second engine after a slow load or close', async () => {
   for (const close of [false, true]) {
-    const load = Promise.withResolvers<void>();
-    const { a, node, ctx, signal } = engine(() => load.promise);
+    let finish!: () => void;
+    const load = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { a, node, ctx, signal } = engine(() => load);
     if (close) a.close();
     await vi.advanceTimersByTimeAsync(1900);
-    load.resolve();
+    finish();
     await Promise.resolve();
     expect(node.connect).not.toHaveBeenCalled();
     expect(ctx.createScriptProcessor).toHaveBeenCalledTimes(close ? 0 : 1);
