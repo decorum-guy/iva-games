@@ -4,17 +4,6 @@ import { type Assessment, type Grade } from './review.ts'
 import { soundDefence, targets, pinned, type Trap } from './tactics.ts'
 import { worth } from './human.ts'
 import type { Line } from './engine.ts'
-export const marks: Record<Grade, string> = {
-  Brilliant: '!!',
-  Great: '!',
-  Best: '★',
-  Excellent: '✓',
-  Good: '+',
-  Inaccuracy: '?!',
-  Mistake: '?',
-  Blunder: '??',
-  Miss: '×',
-}
 export const names: Record<Grade, string> = {
   Brilliant: 'Блестящий',
   Great: 'Сильный',

@@ -8,7 +8,8 @@ import { cache, read, write, type Match } from './store.ts'
 import { analysis, grades, type Assessment } from './review.ts'
 import { engine } from './engine.ts'
 import { clamp, pinned, soundDefence } from './tactics.ts'
-import { marks, names, accuracy, keyMove, run, score, trapStory, explain, reveal } from './journalLogic.ts'
+import { MoveMark, MoveVerdict, type Mark } from './MoveMark.tsx'
+import { names, accuracy, keyMove, run, score, trapStory, explain, reveal } from './journalLogic.ts'
 import { fx } from './sound.ts'
 import './journal.css'
 type Branch = { fen: string; moves: Move[]; label: string; cursor: number }
@@ -247,7 +248,9 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
       </button>
     )
   }
-  const mark = (row: Assessment) => (en ? row.grade : names[row.grade])
+  const label = (kind: Mark) => (en || kind === 'Tricky' ? kind : names[kind])
+  const describe = (row: Assessment) => (row.trap ? 'Tricky · ' : '') + label(row.grade)
+  const note = a && !branch && !drill ? { label: describe(a), icon: <MoveVerdict row={a} /> } : undefined
   const tags = [
     t('Вилка', 'Fork'),
     t('Жертва', 'Sacrifice'),
@@ -269,6 +272,7 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
           bottom={bottom}
           fen={fen}
           last={drill && tryMove ? code(tryMove) : here ? code(here) : undefined}
+          moveNote={note}
           action={drill === 'ask' ? attempt : custom ? practice : undefined}
         />
         <div className="scrub">
@@ -370,14 +374,13 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
                   key={i}
                   className={rows[i]?.trap ? 'Tricky' : undefined}
                   aria-current={i === selected}
-                  title={rows[i] ? mark(rows[i]) : undefined}
+                  title={rows[i] ? describe(rows[i]) : undefined}
+                  aria-label={num(v) + ' ' + v.san + (rows[i] ? ' · ' + describe(rows[i]) : '')}
                   onClick={() => go(i + 1)}
                 >
                   <small>{num(v)}</small>
                   {v.san}
-                  <em className={rows[i]?.trap ? 'Tricky' : rows[i]?.grade}>
-                    {rows[i]?.trap ? '✦' : rows[i] ? marks[rows[i].grade] : ''}
-                  </em>
+                  <span className="markSlot">{rows[i] && <MoveVerdict row={rows[i]} />}</span>
                 </button>
               ))}
             </div>
@@ -387,7 +390,7 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
                 {a && (
                   <>
                     <span className={'grade ' + a.grade} title={a.grade}>
-                      {marks[a.grade]} {mark(a)}
+                      <MoveMark kind={a.grade} /> {label(a.grade)}
                     </span>
                     <b className="score">{score(a.actual, move.color === 'w')}</b>
                   </>
@@ -413,7 +416,7 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
                     <div className="trap">
                       <div className="row">
                         <b>
-                          <I n="spark" />
+                          <MoveMark kind="Tricky" />
                           Tricky
                         </b>
                         <span>{trapName}</span>
@@ -528,9 +531,11 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
             <b>
               <i className="disc black" /> {black}
             </b>
-            {[...grades, 'Tricky'].map((g) => (
+            {[...grades, 'Tricky' as const].map((g) => (
               <div key={g} className={g}>
-                <span>{g}</span>
+                <span>
+                  <MoveMark kind={g} /> {label(g)}
+                </span>
                 {['w', 'b'].map((c) => (
                   <b key={c}>
                     {
@@ -564,8 +569,17 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
             {rows.map(
               (x, i) =>
                 keyMove(x) && (
-                  <button key={i} className={x.trap ? 'Tricky' : x.grade} onClick={() => go(i + 1)}>
-                    {num(moves[i])} {moves[i].san} {x.trap ? 'Tricky' : marks[x.grade]}
+                  <button
+                    key={i}
+                    className={x.trap ? 'Tricky' : x.grade}
+                    title={describe(x)}
+                    aria-label={num(moves[i]) + ' ' + moves[i].san + ' · ' + describe(x)}
+                    onClick={() => go(i + 1)}
+                  >
+                    {num(moves[i])} {moves[i].san}
+                    <span className="markSlot">
+                      <MoveVerdict row={x} />
+                    </span>
                   </button>
                 ),
             )}
@@ -578,9 +592,21 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
                 <span>
                   {num(v)} {v.san}
                 </span>
-                <span className={rows[i]?.grade}>
-                  {rows[i] ? rows[i].grade : '…'}
-                  {rows[i]?.trap && <span className="Tricky"> · Tricky</span>}
+                <span className="moveGrades">
+                  {rows[i] ? (
+                    <>
+                      <span className={rows[i].grade}>
+                        <MoveMark kind={rows[i].grade} /> {label(rows[i].grade)}
+                      </span>
+                      {rows[i].trap && (
+                        <span className="Tricky">
+                          <MoveMark kind="Tricky" /> Tricky
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    '…'
+                  )}
                 </span>
                 <b>{rows[i] ? score(rows[i].actual, v.color === 'w') : ''}</b>
               </button>
