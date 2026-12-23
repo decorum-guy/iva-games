@@ -332,7 +332,10 @@ test('3d: keep the current lesson playable while a new boss is loading', async (
   await expect(page.locator('.scene-hp')).toHaveCount(8);
   await expect(page.locator('.scene-hp').first()).toBeVisible();
   expect(await journal()).toBe(expected);
-  await page.screenshot({path: info.outputPath('hunt-ready.png'), scale: 'css'});
+  // The DOM labels can precede the first WebGL frame after the fallback.
+  // Allow extra time only for the SwiftShader readback on high-DPR runners.
+  await renderedFrame(page);
+  await page.screenshot({ path: info.outputPath('hunt-ready.png'), scale: 'css', timeout: 35_000 });
   await activate(button('Rook strike'));
   await expect(page.locator('.tutorial-banner')).toContainText('Victory. The rook reached the Regent');
   await activate(button('Back'));
