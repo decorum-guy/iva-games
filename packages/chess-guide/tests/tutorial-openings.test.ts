@@ -19,6 +19,7 @@ it('offers a distinct introduction for every chess game on the site', () => {
 // The introduction precedes the board. Name the objective and introduce
 // the mechanic that the first position asks a player to use.
 const objectives = {
+  tricky: [/мат/i, /checkmate/i, /слон и ферзь.*f7/i, /bishop and queen.*f7/i],
   remorse: [/мат/i, /checkmate/i, /кубик/i, /die roll/i],
   overdrive: [/мат/i, /checkmate/i, /импульс.*три.*форсаж.*шесть/i, /three.*Impulse.*six.*Overdrive/i],
   colossus: [/здоровь/i, /health/i, /три команды/i, /three commands/i],

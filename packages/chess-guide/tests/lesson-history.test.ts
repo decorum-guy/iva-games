@@ -23,6 +23,6 @@ it('rejects broken history instead of restoring a later result with a different 
 
 it('isolates every course from the others and from match keys', () => {
   const keys = (Object.keys(tutorialOpenings) as TutorialGame[]).map(lessonKey)
-  expect(new Set(keys).size).toBe(20)
+  expect(new Set(keys).size).toBe(Object.keys(tutorialOpenings).length)
   expect(keys.every(key => key.startsWith('iva.chess.lesson.'))).toBe(true)
 })

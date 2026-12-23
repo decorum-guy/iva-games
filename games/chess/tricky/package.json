@@ -1,0 +1,25 @@
+{
+  "name": "@chess-2/tricky",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./core": "./src/core.ts",
+    "./art/cover.svg": "./art/cover.svg"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --host 127.0.0.1 --port 5276 --strictPort",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@iva-games/chess-guide": "1.0.0",
+    "@iva-games/session-kit": "0.1.0",
+    "@fontsource/allura": "5.3.1",
+    "@fontsource-variable/manrope": "^5.2.0",
+    "@fontsource-variable/literata": "^5.2.0",
+    "chess.js": "1.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

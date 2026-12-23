@@ -38,7 +38,9 @@ concurrency:
 jobs:
   browser-review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Build all clients, then run all 159 scenarios sequentially on three browser profiles.
+    # The 20 minute job budget expired during the last WebGL checks on hosted runners.
+    timeout-minutes: 45
     env:
       COLOSSUS_E2E_PREBUILT: '1'
     steps:

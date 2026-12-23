@@ -1,3 +1,4 @@
+import "@fontsource/allura/latin-400.css";
 import { isStrategy } from "./Strategy";
 import {isAtelier} from "./atelierIds";
 import {isParty} from '@iva-games/party';
@@ -125,7 +126,9 @@ export function ChessCollection({ standalone = false }: { standalone?: boolean }
           {featured ? <img src={chessCover} alt="" fetchPriority="high" /> : <GameCardArt gameId={game.gameId} lang={lang} />}
         </div>
         <div className="chess-edition-copy">
-          <h2 id={`chess-title-${game.gameId}`}>{game.title[lang]}</h2>
+          <h2 id={`chess-title-${game.gameId}`}>{game.gameId === 'tricky'
+            ? <><span className="tricky-signature">Tricky</span>{' '}Chess</>
+            : game.title[lang]}</h2>
           <p>{game.description[lang]}</p>
           <span className="chess-edition-players"><Icon name="friends" size={16} />
             <span className="library-sr-only">{t("Игроков: ", "Players: ")}</span>

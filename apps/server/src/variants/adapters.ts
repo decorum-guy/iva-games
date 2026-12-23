@@ -12,6 +12,7 @@ import * as doubles from '@chess-2/doubles/core';
 import * as twoFaced from '@chess-2/two-faced/core';
 import * as veil from '@chess-2/veil/core';
 import * as umbra from '@chess-2/umbra/core';
+import * as tricky from '@chess-2/tricky/core';
 import * as paradox from '@chess-2/paradox/core';
 import * as synchro from '@chess-2/synchro/core';
 import type { Side, VariantAdapter, VariantId } from './types';
@@ -83,6 +84,7 @@ function chessMatch(id: match.Game): VariantAdapter {
 }
 export const variantAdapters: readonly VariantAdapter[] = [
   ...match.games.map(chessMatch),
+  openBoardAdapter('tricky', () => tricky.create(), tricky),
   {
     id: 'echo', rulesVersion: echo.version, create: () => echo.start(), valid: echo.valid,
     turn: state => (state as echo.State).pos.turn, finished: state => Boolean((state as echo.State).result),

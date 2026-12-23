@@ -48,7 +48,7 @@ async function send(game: VariantId, id: string, token: string, command: unknown
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'variants-http-')); now = 1_000_000; await boot(); });
 afterEach(async () => { await app.close(); await rm(directory, { recursive: true, force: true }); });
 
-for (const game of ['wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles', 'borrowed-strike', 'right-of-passage', 'fms'] as const) describe(game + ' independent HTTP clients', () => {
+for (const game of ['tricky', 'wildcard', 'chorus', 'chimera', 'signal', 'echo', 'two-faced', 'doubles', 'borrowed-strike', 'right-of-passage', 'fms'] as const) describe(game + ' independent HTTP clients', () => {
   it('has versioned health, private seats, strict creation and a recoverable setup retry', async () => {
     expect(await (await request(game, '/health')).json()).toEqual({ ok: true, protocol: game + '-online-v1', rulesVersion: game + '-v1', diagnostics: { errors: 0, lastErrorAt: null } });
     expect((await request(game, '/rooms', { seed: 1 })).status).toBe(400);
@@ -575,4 +575,26 @@ describe('Market, Seam and Impostor guest rooms', () => {
     }
     expect(black.legalActions).toEqual([]);
   });
+});
+
+it('Tricky Chess accepts no engine input, gives no analysis, and retains the same final record for both seats', async () => {
+  const room = await pair('tricky');
+  expect((await request('tricky','/rooms',{elo:800})).status).toBe(400);
+  const a = await send('tricky',room.id,room.white,{kind:'analyse'});
+  expect(a.response.status).toBe(400);
+  const moves = ['f2f3','e7e5','g2g4','d8h4'];
+  for (const [ply,uci] of moves.entries()) {
+    const turn = ply%2 ? room.black : room.white;
+    const r = await send('tricky',room.id,turn,{kind:'move',uci});
+    expect(r.response.status).toBe(200);
+    expect(JSON.stringify(r.data)).not.toMatch(/"(profile|eval|cp|elo|hint|trap|analysis|best|pv|score|maia)"/i);
+    expect(r.data.status).toBe(ply===3?'finished':'playing');
+  }
+  await app.close(); await boot();
+  const white=await snapshot('tricky',room.id,room.white);
+  const black=await snapshot('tricky',room.id,room.black);
+  expect(white.state).toMatchObject({moves,end:{winner:'black',reason:'mate'}});
+  expect(white.state).toEqual(black.state);
+  expect((await send('tricky',room.id,room.white,{kind:'rematch'})).data.status).toBe('finished');
+  expect((await send('tricky',room.id,room.black,{kind:'rematch'})).data.status).toBe('playing');
 });

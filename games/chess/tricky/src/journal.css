@@ -1,0 +1,420 @@
+.book {
+  align-items: center;
+}
+.reviewBoard {
+  align-self: start;
+  position: sticky;
+  top: 15px;
+  min-width: 0;
+}
+.book .rail {
+  gap: 14px;
+  align-self: start;
+}
+.book .rail > .tools {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 5px;
+}
+.scrub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+.scrub span {
+  min-width: 70px;
+  text-align: center;
+  font-size: 15px;
+}
+.accent,
+.score {
+  color: var(--gold);
+}
+.curve .row {
+  padding-bottom: 9px;
+}
+.curve small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.curve .disc,
+.stats .disc {
+  height: 12px;
+  width: 12px;
+}
+.plot {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0d2222;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.strip {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #97ae9e60 transparent;
+}
+.strip button {
+  flex: none;
+  padding: 9px 10px;
+  border-radius: 9px;
+  min-height: 44px;
+  gap: 5px;
+}
+.strip button[aria-current='true'],
+.chips button[aria-pressed='true'] {
+  background: #476453;
+}
+.strip small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.strip em {
+  font-size: 13px;
+  font-weight: 900;
+  font-style: normal;
+  text-align: center;
+  width: 16px;
+}
+.analysis {
+  min-height: 210px;
+}
+.analysis h2 {
+  font-size: 24px;
+}
+.score {
+  white-space: nowrap;
+  min-width: 48px;
+  text-align: right;
+  font-size: 16px;
+}
+.grade {
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
+  flex: 1;
+}
+.Brilliant {
+  color: #61e0da;
+}
+.Great,
+.Excellent {
+  color: #a7dafa;
+}
+.Best,
+.Good {
+  color: #a6e2aa;
+}
+.Mistake,
+.Inaccuracy {
+  color: #ffbf7e;
+}
+.Miss,
+.Blunder {
+  color: #ff9e8d;
+}
+.analysis p {
+  font-size: 15px;
+  margin-block: 11px;
+}
+.line {
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  text-align: left;
+  border-top: 1px solid var(--edge);
+  padding: 9px 0;
+  gap: 8px;
+  font-size: 14px;
+}
+.line span,
+.answers small {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.line b {
+  flex: 1;
+  text-align: right;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.line .svg {
+  width: 17px;
+}
+.trap {
+  border: 1px solid #cb95ff77;
+  background: #985cde16;
+  border-radius: 17px;
+  padding: 12px 16px;
+}
+.trap > .row b,
+.answers {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.trap > .row b {
+  font: 400 29px/1 'Allura';
+  -webkit-text-stroke: 0.4px;
+}
+.trap > .row span {
+  font-size: 14px;
+  color: var(--dim);
+}
+.trap p {
+  margin-block: 5px;
+}
+.answers {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.answers button {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 9px;
+  background: var(--trans);
+  font-size: 14px;
+  padding: 0 5px;
+}
+.book .secondary {
+  font-size: 15px;
+  min-height: 44px;
+}
+.exercise {
+  display: grid;
+  gap: 19px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+.stats div {
+  display: contents;
+}
+.stats div span {
+  text-align: left;
+}
+.allMoves {
+  display: grid;
+  gap: 2px;
+}
+.allMoves button {
+  display: grid;
+  grid-template-columns: 30% auto 20%;
+  min-height: 42px;
+  border-top: 1px solid var(--edge);
+  font-size: 14px;
+  text-align: left;
+}
+.allMoves button b {
+  text-align: right;
+}
+.book .boardWrap .sq:not([aria-disabled='true']) {
+  touch-action: none;
+}
+@media (min-width: 861px) {
+  .journal {
+    --d: clamp(380px, min(53vw, 100svh - 192px, 100vw - 460px), 740px);
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .journal {
+    --d: min(100vw - 24px, 45svh, 510px);
+    --gap: 7px;
+  }
+  .reviewBoard {
+    position: relative;
+    top: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .scrub {
+    width: 100%;
+    margin-top: 11px;
+  }
+  .scrub .tool {
+    width: 39px;
+  }
+  .book .rail {
+    gap: 9px;
+    align-self: center;
+  }
+  .book .rail > .tools {
+    padding-bottom: 0;
+  }
+  .curve .row {
+    padding-bottom: 5px;
+  }
+  .plot {
+    height: 41px;
+  }
+  .analysis h2 {
+    font-size: 21px;
+  }
+  .analysis p {
+    margin-block: 6px;
+    font-size: 14px;
+  }
+  .analysis {
+    min-height: 112px;
+  }
+  .grade {
+    font-size: 13px;
+  }
+  .score {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .journal {
+    --d: min(46vw, max(225px, 100svh - 126px));
+  }
+  .scrub {
+    margin: 10px -8px 0;
+  }
+  .scrub .tool {
+    width: 33px;
+  }
+  .scrub span {
+    min-width: 48px;
+    font-size: 12px;
+  }
+  .book .rail {
+    gap: 7px;
+  }
+  .plot {
+    height: 42px;
+  }
+  .analysis {
+    min-height: 112px;
+  }
+}
+
+.trap > .row b,
+.strip .Tricky,
+.stats .Tricky,
+.allMoves .Tricky {
+  color: var(--tricky);
+}
+.strip button.Tricky[aria-current='true'] {
+  background: #452d62;
+  box-shadow: inset 0 0 0 1px #cb95ff70;
+}
+.strip .Tricky small {
+  color: #eadcf8;
+}
+
+.book .rail .plot {
+  height: 42px;
+  width: auto;
+  flex: 1;
+  min-width: 48px;
+  max-width: 210px;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  display: flex;
+  align-items: center;
+}
+.book .rail .plot svg {
+  width: 100%;
+  height: 28px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px var(--edge);
+  background: #0d2222;
+}
+.book .rail > .tools {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.book .rail .curve .row {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.book .rail .curve {
+  margin-top: -9px;
+}
+.scrub {
+  margin-top: 3px;
+}
+@media (min-width: 861px) and (min-height: 561px) {
+  .journal {
+    --d: clamp(355px, min(53vw, 100svh - 246px, 100vw - 461px), 740px);
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .book .rail .plot svg {
+    height: 24px;
+  }
+  .book .tools .small {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .book .tools {
+    gap: 8px;
+  }
+  .book .rail .curve {
+    margin-top: -5px;
+  }
+  .book .rail .curve .row {
+    padding-bottom: 4px;
+  }
+  .journal {
+    --gap: 2px;
+  }
+  .scrub {
+    margin-top: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .journal {
+    --d: min(46vw, max(213px, 100svh - 172px));
+  }
+  .book .tools .svg {
+    display: none;
+  }
+  .book .tools .small {
+    padding: 0;
+    font-size: 12px;
+  }
+  .book .rail .curve {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 860px) and (orientation: portrait) {
+  .journal {
+    --d: min(100vw - 24px, 41svh, 510px);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .book .rail {
+    gap: 6px;
+  }
+  .book .analysis {
+    min-height: 0;
+  }
+  .book .line {
+    min-height: 40px;
+    padding-block: 6px;
+  }
+  .book .tools {
+    min-height: 42px;
+  }
+}
