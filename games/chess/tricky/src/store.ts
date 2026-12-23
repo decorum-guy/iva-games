@@ -113,7 +113,7 @@ export function hashRoom() {
   return m?.[1] || ''
 }
 export function cache(id: string) {
-  const key = 'v2.' + id
+  const key = 'v3.' + id
   let db: IDBDatabase | undefined
   const open = new Promise<boolean>((resolve) => {
     try {

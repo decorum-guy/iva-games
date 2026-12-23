@@ -1,7 +1,17 @@
 import { Chess } from 'chess.js'
 import { code, play, type State } from './core.ts'
 import { forecast } from './human.ts'
-import { chance, clamp, inspect, natural, soundDefence, targets, type Motif, type Trap } from './tactics.ts'
+import {
+  chance,
+  clamp,
+  inspect,
+  natural,
+  pinned,
+  soundDefence,
+  targets,
+  type Motif,
+  type Trap,
+} from './tactics.ts'
 import type { Line, Search } from './engine.ts'
 
 export type Memory = { n: number; skill: number; win: number; local: Record<Motif, number> }
@@ -78,22 +88,7 @@ export async function candidates(search: Search, s: State, elo: number): Promise
         known = lines.find((l) => l.pv[0] === u)
       const hit = targets(m)
       const targetsCount = natural(m, prev) ? hit.size : 0
-      const pin =
-        'brq'.includes(m.piece) &&
-        [...hit].some((sq) => {
-          const board = new Chess(m.after)
-          board.remove(sq)
-          return board
-            .board()
-            .flat()
-            .some(
-              (q) =>
-                q &&
-                q.color !== m.color &&
-                'kq'.includes(q.type) &&
-                board.attackers(q.square, m.color).includes(m.to),
-            )
-        })
+      const pin = !!pinned(m, false)
       const offered = new Chess(m.after).isAttacked(m.to, b.turn() === 'w' ? 'b' : 'w')
       return {
         ...r,

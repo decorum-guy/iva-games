@@ -5,7 +5,7 @@ import { Board, I, Language, num, Popup, Tool, useEnd, useT } from './ui.tsx'
 import { cache, read, write, type Match } from './store.ts'
 import { analysis, grades, type Assessment } from './review.ts'
 import { engine } from './engine.ts'
-import { clamp, soundDefence } from './tactics.ts'
+import { clamp, pinned, soundDefence } from './tactics.ts'
 import { marks, names, accuracy, keyMove, run, score, trapStory, explain, reveal } from './journalLogic.ts'
 import { fx } from './sound.ts'
 import './journal.css'
@@ -252,7 +252,13 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
     t('Матовая атака', 'Mating attack'),
     t('Ловушка', 'Trap'),
   ]
-  const trapName = trap ? tags[['fork', 'offer', 'mate', 'line'].indexOf(trap.motif)] : ''
+  const reply = trap && run(move.after, trap.bait.pv.slice(0, 2))[1]
+  const trapName =
+    reply && pinned(reply)
+      ? t('Связка', 'Pin')
+      : trap
+        ? tags[['fork', 'offer', 'mate', 'line'].indexOf(trap.motif)]
+        : ''
   return (
     <main className="layout book">
       <div className="reviewBoard">

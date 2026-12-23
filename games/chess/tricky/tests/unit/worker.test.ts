@@ -35,6 +35,10 @@ it('runs the shipped binary and separates the pin, the working sacrifice and the
   cp.on('exit', () => port.onerror?.())
   try {
     const evaluate = analysis(e.search, true)
+    const opening = new Chess()
+    play(opening, 'e2e4')
+    const plain = await evaluate(play(opening, 'd7d5'), 'e2e4')
+    expect(plain.trap).toBeUndefined()
     const pin = await evaluate(
       play(new Chess('r4rk1/pp2qpb1/2p3p1/3p1b1p/7P/1PN1PP2/PBPQ2P1/2K3RR b - - 2 16'), 'g7h6'),
       'd1g1',

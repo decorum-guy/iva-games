@@ -1,4 +1,4 @@
-import { Chess, type Move } from 'chess.js'
+import { Chess, type Move, type Square } from 'chess.js'
 import { code, play } from './core.ts'
 import { worth, forecast } from './human.ts'
 import type { Line, Search } from './engine.ts'
@@ -22,12 +22,48 @@ export type Trap = {
 }
 export function targets(m: Move) {
   const next = new Chess(m.after)
-  const hit = new Set<import('chess.js').Square>()
+  const hit = new Set<Square>()
   for (const rank of next.board())
     for (const p of rank) {
       if (p && p.color !== m.color && next.attackers(p.square, m.color).includes(m.to)) hit.add(p.square)
     }
   return hit
+}
+// A pin must survive removing just one piece. Do not accumulate removals across rays.
+export function pinned(m: Move, onlyKing = true) {
+  if (!'brq'.includes(m.piece)) return
+  const b = new Chess(m.after)
+  for (const square of targets(m)) {
+    if (b.get(square)?.type === 'k') continue
+    const x = new Chess(m.after)
+    x.remove(square)
+    const hit = x
+      .board()
+      .flat()
+      .some(
+        (q) =>
+          q &&
+          q.color !== m.color &&
+          (onlyKing ? 'k' : 'kq').includes(q.type) &&
+          x.attackers(q.square, m.color).includes(m.to) &&
+          !b.attackers(q.square, m.color).includes(m.to),
+      )
+    if (hit) return square
+  }
+}
+// A neglected pawn by itself is not a combination. Require a second threat or a concrete follow-up.
+function pawnTactic(m: Move, reply: Line) {
+  if (m.captured !== 'p' || m.san.includes('+') || reply.mate || pinned(m)) return true
+  const b = new Chess(m.after)
+  if ([...targets(m)].filter((s) => b.get(s)?.type !== 'p').length >= 2) return true
+  let gain = 1
+  for (const u of reply.pv.slice(1, 6)) {
+    const step = play(b, u)
+    const value =
+      (step.captured ? worth[step.captured] : 0) + (step.promotion ? worth[step.promotion] - 1 : 0)
+    gain += step.color === m.color ? value : -value
+  }
+  return gain >= 2
 }
 export function natural(m: Move, previous: string) {
   if (m.piece === 'k' || (m.captured && m.to === previous.slice(2, 4))) return false
@@ -83,6 +119,7 @@ export async function inspect(
       !new Chess(played.before).attackers(m.to, m.color).includes(m.from))
   const sacrifices = thoughts.filter((r) => newOffer(r.m))
   if (!sacrifices.length && (!hit.size || !naturalMove)) return result
+  const ray = pinned(played, false)
   const baits = thoughts
     .map(({ m, u, p }) => {
       const child = new Chess(m.after),
@@ -95,22 +132,9 @@ export async function inspect(
       const plausible = offer || (!unsound && (!!m.captured || attack || m.san.includes('+') || p > 0.13))
       const pin =
         attack &&
-        [...hit].some((sq) => {
-          const victim = child.get(sq)
-          if (!victim || victim.color !== m.color || !child.attackers(sq, played.color).includes(played.to))
-            return false
-          child.remove(sq)
-          return child
-            .board()
-            .flat()
-            .some(
-              (q) =>
-                q &&
-                q.color === m.color &&
-                'qk'.includes(q.type) &&
-                child.attackers(q.square, played.color).includes(played.to),
-            )
-        })
+        ray &&
+        child.get(ray)?.color === m.color &&
+        child.attackers(ray, played.color).includes(played.to)
       const lure =
         p +
         (pin ? 0.39 : 0) +
@@ -133,6 +157,7 @@ export async function inspect(
       continue
     const punisher = play(new Chess(m.after), response.pv[0])
     if (!punisher.captured && !/[+#]/.test(punisher.san)) continue
+    if (!offer && !pawnTactic(punisher, response)) continue
     const bait = invert(response, u)
     if (
       offer &&
@@ -159,7 +184,7 @@ export async function inspect(
       (!offer && punisher.to === m.to && m.captured && worth[m.captured] < worth[m.piece])
     )
       continue
-    const fork = targets(punisher).size >= 2
+    const fork = !pinned(punisher) && targets(punisher).size >= 2
     const motif: Motif = response.mate ? 'mate' : offer ? 'offer' : fork ? 'fork' : 'line'
     // Harder traps demand precise, quiet moves instead of a check or recapture.
     const quiet = !/[x+#]/.test(play(new Chess(played.after), safe[0].pv[0]).san)

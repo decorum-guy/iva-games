@@ -1,7 +1,7 @@
 import { Chess, type Move } from 'chess.js'
 import { code, play } from './core.ts'
 import { type Assessment, type Grade } from './review.ts'
-import { soundDefence, targets, type Trap } from './tactics.ts'
+import { soundDefence, targets, pinned, type Trap } from './tactics.ts'
 import { worth } from './human.ts'
 import type { Line } from './engine.ts'
 export const marks: Record<Grade, string> = {
@@ -83,29 +83,16 @@ export function reveal(m: Move, trap: Trap, t: Translator) {
       : bait.san.includes('+')
         ? t(bait.san + ' даёт шах.', bait.san + ' gives check.')
         : t('Если сыграть ' + bait.san + '…', 'After ' + bait.san + '…')
-  const board2 = new Chess(counter.after)
-  for (const sq of targets(counter)) {
-    const victim = board2.get(sq)!
-    if (victim.type === 'k' || !['b', 'r', 'q'].includes(counter.piece)) continue
-    const x = new Chess(counter.after)
-    x.remove(sq)
-    const king = x
-      .board()
-      .flat()
-      .find((p) => p && p.color !== counter.color && p.type === 'k')
-    if (
-      king &&
-      x.attackers(king.square, counter.color).includes(counter.to) &&
-      !board2.attackers(king.square, counter.color).includes(counter.to)
-    ) {
-      return (
-        reason +
-        t(
-          ' Но ' + counter.san + ' связывает ' + victims[victim.type][0] + ' на ' + sq + ' с королём.',
-          ' But ' + counter.san + ' pins the ' + victims[victim.type][1] + ' on ' + sq + ' to the king.',
-        )
+  const sq = pinned(counter)
+  if (sq) {
+    const victim = new Chess(counter.after).get(sq)!
+    return (
+      reason +
+      t(
+        ' Но ' + counter.san + ' связывает ' + victims[victim.type][0] + ' на ' + sq + ' с королём.',
+        ' But ' + counter.san + ' pins the ' + victims[victim.type][1] + ' on ' + sq + ' to the king.',
       )
-    }
+    )
   }
   const mate = [counter, ...line].find((v) => v.san.endsWith('#'))
   if (mate)
