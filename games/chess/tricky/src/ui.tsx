@@ -155,8 +155,9 @@ type BoardProps = {
   invalid?: () => void
   focus?: Square[]
   badge?: string
+  moveNote?: { label: string; icon: ReactNode }
 }
-export function Board({ fen, last, bottom, action, invalid, focus = [], badge }: BoardProps) {
+export function Board({ fen, last, bottom, action, invalid, focus = [], badge, moveNote }: BoardProps) {
   const b = new Chess(fen),
     t = useT(),
     en = useContext(Language)
@@ -247,7 +248,8 @@ export function Board({ fen, last, bottom, action, invalid, focus = [], badge }:
             p = b.get(sq)
           const active = selected === sq && !!action,
             goal = legal.some((m) => m.to === sq),
-            moving = last?.slice(2, 4) === sq
+            moving = last?.slice(2, 4) === sq,
+            note = moving && p && !action ? moveNote : undefined
           const check = p?.type === 'k' && p.color === b.turn() && b.isCheck()
           const label = p
             ? sq +
@@ -276,7 +278,8 @@ export function Board({ fen, last, bottom, action, invalid, focus = [], badge }:
                 .join(' ')}
               tabIndex={action ? 0 : -1}
               aria-disabled={!action}
-              aria-label={label}
+              title={note?.label}
+              aria-label={note ? label + ' · ' + note.label : label}
               aria-pressed={active}
               onPointerDown={(e) => {
                 dragged.current = false
@@ -309,6 +312,7 @@ export function Board({ fen, last, bottom, action, invalid, focus = [], badge }:
                   <Piece id={p.color + p.type} />
                 </span>
               )}
+              {note && <i className="moveNote">{note.icon}</i>}
             </button>
           )
         })}
