@@ -28,6 +28,7 @@ services:
       MARKET_DATABASE_PATH: ${MARKET_DATABASE_PATH:-/data/market.sqlite}
       SEAM_DATABASE_PATH: ${SEAM_DATABASE_PATH:-/data/seam.sqlite}
       IMPOSTOR_DATABASE_PATH: ${IMPOSTOR_DATABASE_PATH:-/data/impostor.sqlite}
+      TRICKY_DATABASE_PATH: ${TRICKY_DATABASE_PATH:-/data/tricky.sqlite}
       PARADOX_DATABASE_PATH: ${PARADOX_DATABASE_PATH:-/data/paradox.sqlite}
       UMBRA_DATABASE_PATH: ${UMBRA_DATABASE_PATH:-/data/umbra.sqlite}
       TWO_FACED_DATABASE_PATH: ${TWO_FACED_DATABASE_PATH:-/data/two-faced.sqlite}

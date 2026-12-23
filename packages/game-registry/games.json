@@ -200,6 +200,36 @@
       }
     },
     {
+      "gameId": "tricky",
+      "collectionId": "chess",
+      "title": {
+        "ru": "Tricky Chess",
+        "en": "Tricky Chess"
+      },
+      "description": {
+        "ru": "Распознайте ловушку бота или сыграйте с другом. После партии найдите защиту на доске.",
+        "en": "Spot the bot’s traps or face a friend. Replay the turning points and find a defence."
+      },
+      "minPlayers": 2,
+      "maxPlayers": 2,
+      "roomStatus": "unavailable",
+      "chess": {
+        "workspace": "@chess-2/tricky",
+        "source": "games/chess/tricky",
+        "route": "/tricky/",
+        "developmentUrl": "http://127.0.0.1:5276/",
+        "health": {
+          "path": "/api/tricky/health",
+          "protocol": "tricky-online-v1",
+          "rulesVersion": "tricky-v1"
+        },
+        "database": {
+          "file": "tricky.sqlite",
+          "environment": "TRICKY_DATABASE_PATH"
+        }
+      }
+    },
+    {
       "gameId": "overdrive",
       "collectionId": "chess",
       "title": {

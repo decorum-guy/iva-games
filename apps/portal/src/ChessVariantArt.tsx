@@ -1,4 +1,5 @@
 import acousticCast from '@chess-2/echo/art/catalogue.webp'
+import trickyCover from '@chess-2/tricky/art/cover.svg'
 import radioCast from '@chess-2/signal/art/catalogue.webp'
 import chimeraCast from '@chess-2/chimera/art/catalogue.webp'
 import chorusCast from '@iva-games/chess-match/art/chorus.webp'
@@ -17,7 +18,7 @@ import diplomatCast from '@chess-2/right-of-passage/art/catalogue.webp'
 import fmsCast from '@chess-2/fms/art/catalogue.webp'
 
 const studioPortraits: Readonly<Record<string, string | undefined>> = {
-  fms: fmsCast, echo: acousticCast, signal: radioCast,
+  tricky: trickyCover, fms: fmsCast, echo: acousticCast, signal: radioCast,
   chimera: chimeraCast, chorus: chorusCast,
   market: exchangeCast, seam: loomCast, impostor: theatreCast,
   veil: lanternCast, synchro: clockworkCast, paradox: crystalCast, umbra: arcadeCast,

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@iva-games/revel": "1.0.0",
+    "@chess-2/tricky": "1.0.0",
     "@iva-games/helion": "1.0.0",
     "@iva-games/atelier": "1.0.0",
     "@iva-games/valet": "1.0.0",
