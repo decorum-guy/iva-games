@@ -486,6 +486,15 @@
   letter-spacing: -.042em;
   overflow-wrap: anywhere;
 }
+.chess-edition-copy .tricky-signature {
+  display: inline-block;
+  transform: rotate(-8deg) skew(-4deg);
+  margin-right: .07em;
+  color: #d3a6ff;
+  font: 400 1.53em/.9 'Allura', cursive;
+  letter-spacing: -.025em;
+  -webkit-text-stroke: .4px;
+}
 .chess-edition-copy p { margin: 6px 0; color: var(--library-muted); line-height: 1.4; font-size: .84rem; }
 .chess-edition-players { display: flex; gap: 5px; align-items: center; color: var(--library-muted); font-size: .79rem; }
 .chess-edition-action .button { min-height: 44px; }

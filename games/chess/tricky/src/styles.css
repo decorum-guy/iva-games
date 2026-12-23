@@ -5,6 +5,7 @@
     sans-serif;
   --serif: 'Literata Variable', Georgia, serif;
   --gold: #ffcd8b;
+  --tricky: #d3a6ff;
   --paper: #fff3dd;
   --dim: #b3cbc2;
   --edge: #acd2ba30;
@@ -171,10 +172,15 @@ nav {
   letter-spacing: -0.065em;
   white-space: nowrap;
 }
+.logo > span,
+.welcome h1 span,
+.welcome .eyebrow .svg,
+.Tricky {
+  color: var(--tricky);
+}
 .logo > span {
   display: inline-block;
   transform: rotate(-9deg) translateY(3%) skew(-5deg);
-  color: var(--gold);
   font:
     normal 1.62em/1 'Allura',
     cursive;

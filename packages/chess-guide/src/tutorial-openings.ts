@@ -2,6 +2,12 @@ type Words = readonly [ru: string, en: string]
 interface Opening { title: Words; change: Words; rule: Words; exercise: Words }
 
 export const tutorialOpenings = {
+  tricky: {
+    title: ['Мат в четыре хода', 'Mate in four'],
+    change: ['Ваша цель — мат. В начале партии пешку f7 защищает только король.', 'Your goal is checkmate. At the start only the king guards the pawn on f7.'],
+    rule: ['Слон и ферзь могут атаковать f7 вместе. Если слон защищает ферзя, король не сможет забрать его.', 'The bishop and queen can attack f7 together. If the bishop guards the queen, the king cannot take her.'],
+    exercise: ['Играйте белыми. Нажмите на пешку e2, затем на e4. Слон сможет выйти.', 'Play White. Tap the e2 pawn, then e4. This frees your bishop.'],
+  },
   remorse: {
     title: ['Цена взятия', 'The cost of a capture'],
     change: ['Цель — мат. Пешка, которая взяла чужую фигуру, может почувствовать вину. Пока это чувство не пройдёт, она не может ни брать, ни давать шах.', 'Checkmate wins. Capturing a piece can leave a pawn feeling guilty. Until it recovers it can’t capture or give check.'],

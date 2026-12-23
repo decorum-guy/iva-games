@@ -1,3 +1,4 @@
+import { useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { apply, claim, claimOptions, code, create, opposite, timeline, type Command } from './core.ts'
@@ -296,14 +297,27 @@ export function Play({ m, r, offline, busy, flip, rotate, exit, review, restart,
 const steps = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']
 export function Lesson({ exit, again }: { exit: () => void; again: () => void }) {
   const t = useT()
-  const [i, step] = useState(0),
-    [mist, mistake] = useState(false)
+  const journal = useLessonJournal<number>('tricky', 0, (raw) =>
+    typeof raw === 'number' && [0, 2, 4, 6].includes(raw) ? raw : null,
+  )
+  const [mist, mistake] = useState(false),
+    [done, finish] = useState(false),
+    [reply, wait] = useState(false)
+  const i = done ? 7 : journal.frame
+  useEffect(() => {
+    if (!reply) return
+    const timer = setTimeout(() => {
+      wait(false)
+      fx('move')
+    }, 420)
+    return () => clearTimeout(timer)
+  }, [reply])
   const [head, task] = [
     [
-      t('Откройте диагональ', 'Open the diagonal'),
+      t('Мат в четыре хода', 'Mate in four'),
       t(
-        'Нажмите на пешку e2, затем на e4. Слон сможет выйти.',
-        'Tap the e2 pawn, then e4. This frees your bishop.',
+        'Нажмите на пешку e2, затем на e4. Откроем слону путь к f7.',
+        'Tap the e2 pawn, then e4. Open the way for your bishop to attack f7.',
       ),
     ],
     [
@@ -340,13 +354,13 @@ export function Lesson({ exit, again }: { exit: () => void; again: () => void })
   return (
     <main className="layout play">
       <Board
-        fen={s.position.fen}
-        last={s.moves.at(-1)}
+        fen={reply ? timeline(s).at(-1)!.before : s.position.fen}
+        last={s.moves.at(reply ? -2 : -1)}
         bottom="white"
-        focus={u ? ([u.slice(0, 2), u.slice(2, 4)] as import('chess.js').Square[]) : []}
+        focus={u && !reply ? ([u.slice(0, 2), u.slice(2, 4)] as import('chess.js').Square[]) : []}
         invalid={() => mistake(true)}
         action={
-          u
+          u && !reply
             ? (move) => {
                 if (u !== move) {
                   mistake(true)
@@ -355,8 +369,14 @@ export function Lesson({ exit, again }: { exit: () => void; again: () => void })
                 const n = Math.min(7, i + 2)
                 const next = steps.slice(i, n).reduce((a, uci) => apply(a, { kind: 'move', uci }), s)
                 hear(s, apply(s, { kind: 'move', uci: move }))
-                if (next.end) write('lesson', true)
-                step(n)
+                if (next.end) {
+                  write('lesson', true)
+                  finish(true)
+                  journal.finish()
+                } else {
+                  journal.advance(n)
+                  wait(true)
+                }
                 mistake(false)
               }
             : undefined
@@ -368,6 +388,16 @@ export function Lesson({ exit, again }: { exit: () => void; again: () => void })
             <I n="back" />
             {t('Меню', 'Menu')}
           </button>
+          <Tool
+            n="left"
+            hint={t('На шаг назад', 'Previous step')}
+            disabled={!i || reply || done}
+            act={() => {
+              mistake(false)
+              if (journal.canBack) journal.back()
+              else journal.restart()
+            }}
+          />
           <span className="eyebrow">
             {t('Урок', 'Lesson')} · {Math.min(4, 1 + i / 2)}/4
           </span>
@@ -390,7 +420,8 @@ export function Lesson({ exit, again }: { exit: () => void; again: () => void })
             <button
               className="secondary"
               onClick={() => {
-                step(0)
+                finish(false)
+                journal.restart()
                 fx('activate')
               }}
             >

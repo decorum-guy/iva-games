@@ -357,13 +357,14 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
               {moves.map((v, i) => (
                 <button
                   key={i}
+                  className={rows[i]?.trap ? 'Tricky' : undefined}
                   aria-current={i === selected}
                   title={rows[i] ? mark(rows[i]) : undefined}
                   onClick={() => go(i + 1)}
                 >
                   <small>{num(v)}</small>
                   {v.san}
-                  <em className={rows[i]?.grade}>
+                  <em className={rows[i]?.trap ? 'Tricky' : rows[i]?.grade}>
                     {rows[i]?.trap ? '✦' : rows[i] ? marks[rows[i].grade] : ''}
                   </em>
                 </button>
@@ -371,7 +372,7 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
             </div>
             <div className="analysis">
               <div className="row">
-                <h2>{prefix}</h2>
+                <h2 className={trap ? 'Tricky' : undefined}>{prefix}</h2>
                 {a && (
                   <>
                     <span className={'grade ' + a.grade} title={a.grade}>
@@ -552,7 +553,7 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
             {rows.map(
               (x, i) =>
                 keyMove(x) && (
-                  <button key={i} className={x.grade} onClick={() => go(i + 1)}>
+                  <button key={i} className={x.trap ? 'Tricky' : x.grade} onClick={() => go(i + 1)}>
                     {num(moves[i])} {moves[i].san} {x.trap ? 'Tricky' : marks[x.grade]}
                   </button>
                 ),
@@ -567,7 +568,8 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
                   {num(v)} {v.san}
                 </span>
                 <span className={rows[i]?.grade}>
-                  {rows[i] ? rows[i].grade + (rows[i].trap ? ' · Tricky' : '') : '…'}
+                  {rows[i] ? rows[i].grade : '…'}
+                  {rows[i]?.trap && <span className="Tricky"> · Tricky</span>}
                 </span>
                 <b>{rows[i] ? score(rows[i].actual, v.color === 'w') : ''}</b>
               </button>

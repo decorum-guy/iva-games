@@ -323,7 +323,9 @@ function App({ u, change }: { u: User; change: (p: Partial<User>) => void }) {
                   <I n="spark" />
                   {t('Игра с ботом', 'Play the bot')}
                 </div>
-                <h1>{t('Хитрый Лис', 'Clever Fox')}</h1>
+                <h1>
+                  <span>{t('Хитрый', 'Clever')}</span> {t('Лис', 'Fox')}
+                </h1>
               </div>
               <Fox />
             </div>
