@@ -14,16 +14,16 @@ const accents = {
   q: 'M34 40 Q50 37 66 40 M38 49 Q50 47 62 49 M50 32 V33',
   k: 'M34 38 Q50 35 66 38 M38 46 Q50 44 62 46 M44 21 Q50 23 56 21',
 }
-export function glyphs() {
+export function glyphs(small = false) {
   return ['w', 'b']
     .map((c) => {
       const light = c === 'w',
-        edge = light ? '#442e24' : '#131e20',
+        edge = light ? '#442e24' : small ? '#f6ead3' : '#131e20',
         skin = light ? '#fff5d8' : '#294145',
         shine = light ? '#fffef3' : '#647776',
         shade = light ? '#deac76' : '#19282c',
         line = light ? '#764427' : '#e0b787'
-      const id = 'tc-' + c
+      const id = (small ? 'rack-' : 'tc-') + c
       const gradient =
         '<linearGradient id="' +
         id +
@@ -45,7 +45,9 @@ export function glyphs() {
               '<symbol id="' +
               id +
               k +
-              '" viewBox="0 0 100 100"><g stroke-linejoin="round" stroke-linecap="round" stroke-width="3.7" fill="url(#' +
+              '" viewBox="0 0 100 100"><g stroke-linejoin="round" stroke-linecap="round" stroke-width="' +
+              (small ? 5.7 : 3.7) +
+              '" fill="url(#' +
               id +
               ')" stroke="' +
               edge +

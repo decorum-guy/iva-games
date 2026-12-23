@@ -133,7 +133,7 @@ export function Piece({ id }: { id: string }) {
     </svg>
   )
 }
-const bank = glyphs()
+const bank = glyphs() + glyphs(true)
 export function Definitions() {
   return (
     <svg aria-hidden style={{ position: 'absolute', width: 0, height: 0 }}>

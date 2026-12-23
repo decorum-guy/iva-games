@@ -319,3 +319,102 @@
 .strip .Tricky small {
   color: #eadcf8;
 }
+
+.book .rail .plot {
+  height: 42px;
+  width: auto;
+  flex: 1;
+  min-width: 48px;
+  max-width: 210px;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  display: flex;
+  align-items: center;
+}
+.book .rail .plot svg {
+  width: 100%;
+  height: 28px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px var(--edge);
+  background: #0d2222;
+}
+.book .rail > .tools {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.book .rail .curve .row {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.book .rail .curve {
+  margin-top: -9px;
+}
+.scrub {
+  margin-top: 3px;
+}
+@media (min-width: 861px) and (min-height: 561px) {
+  .journal {
+    --d: clamp(355px, min(53vw, 100svh - 246px, 100vw - 461px), 740px);
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .book .rail .plot svg {
+    height: 24px;
+  }
+  .book .tools .small {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .book .tools {
+    gap: 8px;
+  }
+  .book .rail .curve {
+    margin-top: -5px;
+  }
+  .book .rail .curve .row {
+    padding-bottom: 4px;
+  }
+  .journal {
+    --gap: 2px;
+  }
+  .scrub {
+    margin-top: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .journal {
+    --d: min(46vw, max(213px, 100svh - 172px));
+  }
+  .book .tools .svg {
+    display: none;
+  }
+  .book .tools .small {
+    padding: 0;
+    font-size: 12px;
+  }
+  .book .rail .curve {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 860px) and (orientation: portrait) {
+  .journal {
+    --d: min(100vw - 24px, 41svh, 510px);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .book .rail {
+    gap: 6px;
+  }
+  .book .analysis {
+    min-height: 0;
+  }
+  .book .line {
+    min-height: 40px;
+    padding-block: 6px;
+  }
+  .book .tools {
+    min-height: 42px;
+  }
+}

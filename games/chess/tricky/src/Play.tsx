@@ -2,7 +2,8 @@ import { useLessonJournal } from '@iva-games/chess-guide/lesson'
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { apply, claim, claimOptions, code, create, opposite, timeline, type Command } from './core.ts'
-import { Board, I, num, Popup, Tool, useEnd, useSide, useT } from './ui.tsx'
+import { Table } from './Table.tsx'
+import { I, num, Popup, Tool, useEnd, useSide, useT } from './ui.tsx'
 import { fx, hear } from './sound.ts'
 import { read, write, link, type Match, type Room } from './store.ts'
 import type { Memory } from './player.ts'
@@ -132,7 +133,8 @@ export function Play({ m, r, offline, busy, flip, rotate, exit, review, restart,
   const voted = r?.rematch.includes(me)
   return (
     <main className="layout play">
-      <Board
+      <Table
+        moves={moves}
         bottom={flip ? opposite(me) : me}
         fen={s.position.fen}
         last={s.moves.at(-1)}
@@ -353,7 +355,8 @@ export function Lesson({ exit, again }: { exit: () => void; again: () => void })
     u = steps[i]
   return (
     <main className="layout play">
-      <Board
+      <Table
+        moves={timeline(s).slice(0, reply ? -1 : undefined)}
         fen={reply ? timeline(s).at(-1)!.before : s.position.fen}
         last={s.moves.at(reply ? -2 : -1)}
         bottom="white"

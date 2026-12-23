@@ -1234,3 +1234,199 @@ details button {
     display: none;
   }
 }
+
+.tabletop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  gap: 7px;
+  container-type: inline-size;
+}
+.tabletop .boardWrap {
+  width: 100%;
+  flex: none;
+}
+.material {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 6px;
+  min-width: 0;
+}
+.material:last-child {
+  margin-top: 5px;
+}
+.material > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: #edebd9;
+  flex: none;
+}
+.material .disc {
+  width: 13px;
+  height: 13px;
+}
+.material b {
+  font-size: 16px;
+  font-weight: 840;
+  letter-spacing: -0.02em;
+  color: var(--gold);
+  line-height: 1;
+}
+.captured {
+  font-size: clamp(23px, 6.8cqw, 32px);
+  display: block;
+  height: 1em;
+  max-height: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  filter: drop-shadow(0 1px 1px #041e18aa);
+}
+@media (min-width: 861px) and (min-height: 561px) {
+  .game,
+  .lesson {
+    --d: clamp(360px, min(53vw, 100svh - 208px, 100vw - 422px), 760px);
+  }
+  .game header,
+  .lesson header,
+  .journal header {
+    height: clamp(68px, 9svh, 85px);
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .tabletop {
+    width: var(--d);
+    gap: 4px;
+  }
+  .material {
+    height: 26px;
+    gap: 7px;
+    padding: 0 3px;
+  }
+  .material > span {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .material .disc {
+    width: 11px;
+    height: 11px;
+  }
+  .material b {
+    font-size: 14px;
+  }
+  .game,
+  .lesson {
+    --gap: 10px;
+  }
+  .game header,
+  .lesson header,
+  .journal header {
+    height: 56px;
+  }
+  .game .rail,
+  .lesson .rail {
+    gap: 10px;
+  }
+  .game .notation {
+    height: clamp(52px, 100svh - var(--d) - 369px, 220px);
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 740px) {
+  .game .rail,
+  .lesson .rail {
+    gap: 6px;
+  }
+  .game,
+  .lesson {
+    --gap: 5px;
+  }
+  .game header,
+  .lesson header,
+  .journal header {
+    height: 49px;
+  }
+  .game .notation {
+    padding-block: 3px;
+  }
+  .game .status {
+    min-height: 45px;
+  }
+  .game .status p {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .game .status h2 {
+    font-size: 20px;
+  }
+  .game .tools,
+  .game .tools .tool,
+  .game .tools .small {
+    min-height: 36px;
+    height: 36px;
+  }
+  .material {
+    height: 22px;
+  }
+  .material > span {
+    font-size: 11px;
+  }
+  .game .tabletop,
+  .lesson .tabletop {
+    gap: 3px;
+  }
+  .game,
+  .lesson {
+    padding-bottom: 7px;
+  }
+  .lesson .task {
+    min-height: auto;
+  }
+  .lesson .note {
+    padding: 9px;
+  }
+}
+@media (max-width: 860px) and (orientation: landscape), (min-width: 861px) and (max-height: 560px) {
+  .game,
+  .lesson {
+    --d: min(49vw, max(226px, 100svh - 129px));
+  }
+  .tabletop {
+    gap: 3px;
+  }
+  .material {
+    height: 22px;
+    gap: 6px;
+  }
+  .material > span {
+    font-size: 11px;
+  }
+  .material .disc {
+    width: 11px;
+    height: 11px;
+  }
+  .material b {
+    font-size: 13px;
+  }
+}
+
+/* Keep full move rows visible when the scoresheet scrolls to the latest move. */
+.play .notation {
+  grid-auto-rows: 40px;
+  padding-block: 0;
+  height: round(down, clamp(135px, 28vh, 295px), 40px);
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .game .notation {
+    height: round(down, clamp(50px, 100svh - var(--d) - 365px, 220px), 40px);
+  }
+}
+@media (max-width: 860px) and (orientation: landscape), (min-width: 861px) and (max-height: 560px) {
+  .game .notation {
+    height: round(down, clamp(48px, 25svh, 155px), 40px);
+  }
+}

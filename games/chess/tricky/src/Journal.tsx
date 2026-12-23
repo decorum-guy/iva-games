@@ -1,7 +1,9 @@
+import { Table } from './Table.tsx'
+import { displayed } from './material.ts'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { code, exportGame, opposite, play, result, side, timeline } from './core.ts'
-import { Board, I, Language, num, Popup, Tool, useEnd, useT } from './ui.tsx'
+import { I, Language, num, Popup, Tool, useEnd, useT } from './ui.tsx'
 import { cache, read, write, type Match } from './store.ts'
 import { analysis, grades, type Assessment } from './review.ts'
 import { engine } from './engine.ts'
@@ -262,7 +264,8 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
   return (
     <main className="layout book">
       <div className="reviewBoard">
-        <Board
+        <Table
+          moves={displayed(moves, ply, branch, drill ? tryMove : undefined)}
           bottom={bottom}
           fen={fen}
           last={drill && tryMove ? code(tryMove) : here ? code(here) : undefined}
@@ -309,6 +312,33 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
             <I n="back" />
             {m.mode === 'room' ? t('В комнату', 'Room') : t('Меню', 'Menu')}
           </button>
+          {!drill && !branch && (
+            <button
+              className="plot"
+              aria-label={t('График перевеса. Выбрать ход', 'Evaluation chart. Select move')}
+              onClick={(e) => {
+                const box = e.currentTarget.getBoundingClientRect()
+                go(Math.round(((e.clientX - box.x) / box.width) * count))
+              }}
+            >
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                <polygon
+                  points={'0,100 ' + points + ' ' + (chart.at(-1)?.[0] || 0) + ',100'}
+                  fill="#efd5a8"
+                />
+                <polyline points="0,50 100,50" stroke="#958671" strokeDasharray="1 1" />
+                <line
+                  x1={(ply * 100) / count}
+                  x2={(ply * 100) / count}
+                  y1="0"
+                  y2="100"
+                  stroke="#f7794d"
+                  strokeWidth="2.5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            </button>
+          )}
           <button className="small accent" onClick={() => set('summary')}>
             <I n="chart" />
             {t('Итоги', 'Summary')} {result(m.s)}
@@ -333,31 +363,6 @@ export default function Journal({ m, exit }: { m: Match; exit: () => void }) {
                   {black} <i className="disc black" />
                 </span>
               </div>
-              <button
-                className="plot"
-                aria-label={t('График перевеса. Выбрать ход', 'Evaluation chart. Select move')}
-                onClick={(e) => {
-                  const box = e.currentTarget.getBoundingClientRect()
-                  go(Math.round(((e.clientX - box.x) / box.width) * count))
-                }}
-              >
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-                  <polygon
-                    points={'0,100 ' + points + ' ' + (chart.at(-1)?.[0] || 0) + ',100'}
-                    fill="#efd5a8"
-                  />
-                  <polyline points="0,50 100,50" stroke="#958671" strokeDasharray="1 1" />
-                  <line
-                    x1={(ply * 100) / count}
-                    x2={(ply * 100) / count}
-                    y1="0"
-                    y2="100"
-                    stroke="#f7794d"
-                    strokeWidth="2.5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-              </button>
             </div>
             <div className="strip" ref={strip}>
               {moves.map((v, i) => (
