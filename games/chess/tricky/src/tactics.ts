@@ -89,6 +89,30 @@ function adequate(lines: Line[]) {
   const best = lines[0].cp
   return lines.filter((l) => best - l.cp <= 90 && chance(best) - chance(l.cp) < 0.095)
 }
+// Require the initiating piece, an opened ray or a newly exposed square to
+// contribute to a material gain. An unrelated hanging piece is not a trap.
+function combination(start: Move, temptation: Move, response: Line, first: Move) {
+  const before = new Chess(start.before)
+  const board = new Chess(temptation.after)
+  let swing = temptation.captured ? -worth[temptation.captured] : 0
+  let related = first.from === start.to || !!pinned(start, false)
+  const threat = targets(start)
+  for (const u of response.pv.slice(0, 5)) {
+    const step = play(board, u)
+    const own = step.color === start.color
+    const won = (step.captured ? worth[step.captured] : 0) + (step.promotion ? worth[step.promotion] - 1 : 0)
+    swing += own ? won : -won
+    if (own && (step.captured || /[+#]/.test(step.san))) {
+      const newRay =
+        before.get(step.from)?.color === start.color &&
+        !before.attackers(step.to, start.color).includes(step.from) &&
+        before.attackers(step.to, start.color).length <
+          new Chess(start.after).attackers(step.to, start.color).length
+      related ||= step.from === start.to || threat.has(step.to) || newRay
+    }
+  }
+  return related && (!!response.mate || (swing >= 2 && response.cp >= 135))
+}
 export async function inspect(
   search: Search,
   played: Move,
@@ -98,6 +122,7 @@ export async function inspect(
   bestBefore: Line,
   budget: number,
   tagged = false,
+  proposals?: ReturnType<typeof forecast>,
 ) {
   const hit = targets(played),
     mover = code(played)
@@ -110,7 +135,7 @@ export async function inspect(
     (played.captured && played.to === previous.slice(2, 4))
   )
     return result
-  const thoughts = forecast(played.after, mover, elo)
+  const thoughts = proposals ?? forecast(played.after, mover, elo)
   const safe = adequate(reply)
   const newOffer = (m: Move) =>
     !!offered(played, m) &&
@@ -118,7 +143,7 @@ export async function inspect(
       m.from === previous.slice(2, 4) ||
       !new Chess(played.before).attackers(m.to, m.color).includes(m.from))
   const sacrifices = thoughts.filter((r) => newOffer(r.m))
-  if (!sacrifices.length && (!hit.size || !naturalMove)) return result
+  if (!proposals && !sacrifices.length && (!hit.size || !naturalMove)) return result
   const ray = pinned(played, false)
   const baits = thoughts
     .map(({ m, u, p }) => {
@@ -129,7 +154,9 @@ export async function inspect(
       const attack = m.piece === 'p' && targets(m).size > 0
       const unsound =
         danger && !guards && worth[m.piece] > (m.captured ? worth[m.captured] : 0) + 1 && !m.san.includes('+')
-      const plausible = offer || (!unsound && (!!m.captured || attack || m.san.includes('+') || p > 0.13))
+      const plausible =
+        offer ||
+        (!unsound && (!!m.captured || attack || m.san.includes('+') || p > (proposals ? 0.07 : 0.13)))
       const pin =
         attack &&
         ray &&
@@ -145,7 +172,7 @@ export async function inspect(
     })
     .filter((t) => t.plausible && !safe.some((l) => l.pv[0] === t.u))
     .sort((a, b) => b.lure - a.lure)
-  for (const { m, u, lure, offer, p } of baits.slice(0, tagged ? 4 : 3)) {
+  for (const { m, u, lure, offer, p } of baits.slice(0, tagged || proposals ? 4 : 3)) {
     if (p < 0.021 && !offer && lure < 0.3) continue
     const response = (await search(m.after, budget))[0]
     if (
@@ -156,8 +183,9 @@ export async function inspect(
     )
       continue
     const punisher = play(new Chess(m.after), response.pv[0])
-    if (!punisher.captured && !/[+#]/.test(punisher.san)) continue
-    if (!offer && !pawnTactic(punisher, response)) continue
+    const sequence = !!proposals && combination(played, m, response, punisher)
+    if (!punisher.captured && !/[+#]/.test(punisher.san) && !sequence) continue
+    if (!offer && !sequence && !pawnTactic(punisher, response)) continue
     const bait = invert(response, u)
     if (
       offer &&
@@ -165,9 +193,10 @@ export async function inspect(
       (!punisher.captured || punisher.to !== m.to || worth[punisher.captured] + 1 < worth[m.captured!])
     )
       result.offer = bait
-    if (!naturalMove && !offer) continue
+    if (!naturalMove && !offer && !proposals) continue
     if (played.san.includes('+') && !offer && !response.mate) continue
     const fresh =
+      sequence ||
       hit.has(punisher.to) ||
       offer ||
       (punisher.from === played.to &&
@@ -188,8 +217,10 @@ export async function inspect(
     const motif: Motif = response.mate ? 'mate' : offer ? 'offer' : fork ? 'fork' : 'line'
     // Harder traps demand precise, quiet moves instead of a check or recapture.
     const quiet = !/[x+#]/.test(play(new Chess(played.after), safe[0].pv[0]).san)
+    const cover = proposals?.reduce((a, r) => a + (safe.some((l) => l.pv[0] === r.u) ? r.p : 0), 0)
     const level = clamp(
       1 +
+        (cover === undefined ? 0 : (0.45 - cover) * 1.3 + (!punisher.captured && sequence ? 0.45 : 0)) +
         (safe.length === 1 ? 1.05 : safe.length <= 3 ? 0.48 : 0) +
         (quiet ? 0.85 : 0) +
         (!punisher.san.includes('+') ? 0.55 : 0) +

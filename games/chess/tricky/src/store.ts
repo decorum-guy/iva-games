@@ -1,5 +1,6 @@
 import { valid, type State, type Side, type Command } from './core.ts'
-import type { Memory } from './player.ts'
+import type { Plan } from './player.ts'
+import { fresh, observe, type Memory } from './habits.ts'
 import type { Trap } from './tactics.ts'
 import type { Assessment } from './review.ts'
 
@@ -12,6 +13,7 @@ export type Match = {
   me: Side
   elo?: number
   pending?: Trap
+  plan?: Plan
   room?: string
 }
 export type User = { en: boolean; sound: boolean; animated: boolean; elo: number; seat: Side | 'random' }
@@ -51,9 +53,15 @@ export const local = (mode: 'bot' | 'pair') => {
   const v = read<Match | null>(mode, null)
   return v && valid(v.s) && !v.s.end ? v : null
 }
+// Only explicit board input contributes a style observation. Entering a save,
+// restoring a turn in progress and an engine retry must not replay it.
+export function recordChoice(s: State, uci: string, elo: number) {
+  const profile = read<Memory>('profile', fresh())
+  return { ...profile, style: observe(profile.style, s.position.fen, s.moves.at(-1) || '', uci, elo) }
+}
 export function persist(m: Match, profile?: Memory) {
   if (m.mode === 'bot' || m.mode === 'pair') {
-    if (profile) write('profile', profile)
+    if (m.mode === 'bot' && profile) write('profile', profile)
     write(m.mode, m.s.end ? null : m)
   }
   if (m.s.end) file(m)
