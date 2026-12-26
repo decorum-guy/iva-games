@@ -542,14 +542,24 @@ function App({ u, change }: { u: User; change: (p: Partial<User>) => void }) {
               <h3>{t('Как играет Лис', 'How Fox plays')}</h3>
               <p>
                 {t(
-                  'Укажите свой примерный Elo. Он задаёт силу бота. Лис запоминает ваши ответы на ловушки на этом устройстве. После нескольких удачных защит он пробует более сложные.',
-                  'Enter your approximate Elo to set the strength of the bot. Fox remembers your responses on this device and tries harder traps after a few successful defences.',
+                  'Elo задаёт силу Лиса. Он учится на ваших ходах, когда вы играете с ним. Чем чаще вы замечаете подвох, тем сложнее ловушки. Память хранится на этом устройстве.',
+                  'Elo sets Fox’s strength. Fox learns from your moves when you play against it. Spot traps consistently and Fox will try harder ones. Memory stays on this device.',
                 )}
               </p>
-              {profile && profile.n > 0 && (
+              {profile && (profile.n > 0 || !!profile.style?.seen) && (
                 <>
                   <p>
-                    {t('Защитились', 'Defences found')} · {profile.win} / {profile.n}
+                    {!!profile.style?.seen && (
+                      <>
+                        {t('Учтено ходов', 'Moves learned from')} · {profile.style.seen}
+                      </>
+                    )}
+                    {!!profile.style?.seen && profile.n > 0 && <br />}
+                    {profile.n > 0 && (
+                      <>
+                        {t('Защитились', 'Defences found')} · {profile.win} / {profile.n}
+                      </>
+                    )}
                   </p>
                   <button className="small" onClick={() => set('reset')}>
                     {t('Сбросить память Лиса', 'Reset Fox’s memory')}

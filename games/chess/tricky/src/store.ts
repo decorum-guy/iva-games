@@ -1,5 +1,5 @@
 import { valid, type State, type Side, type Command } from './core.ts'
-import type { Memory } from './player.ts'
+import type { Memory, Plan } from './player.ts'
 import type { Trap } from './tactics.ts'
 import type { Assessment } from './review.ts'
 
@@ -12,6 +12,7 @@ export type Match = {
   me: Side
   elo?: number
   pending?: Trap
+  plan?: Plan
   room?: string
 }
 export type User = { en: boolean; sound: boolean; animated: boolean; elo: number; seat: Side | 'random' }

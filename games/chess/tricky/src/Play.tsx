@@ -6,7 +6,7 @@ import { Table } from './Table.tsx'
 import { I, num, Popup, Tool, useEnd, useSide, useT } from './ui.tsx'
 import { fx, hear } from './sound.ts'
 import { read, write, link, type Match, type Room } from './store.ts'
-import type { Memory } from './player.ts'
+import { observe, fresh, type Memory } from './habits.ts'
 type Props = {
   m: Match
   r?: Room
@@ -85,7 +85,7 @@ export function Play({ m, r, offline, busy, flip, rotate, exit, review, restart,
     fail(false)
     const delay = window.setTimeout(async () => {
       try {
-        const [{ engine }, { choose, respond, fresh }] = await Promise.all([
+        const [{ engine }, { choose, respond }] = await Promise.all([
           import('./engine.ts'),
           import('./player.ts'),
         ])
@@ -101,8 +101,8 @@ export function Play({ m, r, offline, busy, flip, rotate, exit, review, restart,
           ? await respond(kit.search, p, m.pending, s.moves.at(-1)!, s.position.fen, m.elo!)
           : p
         if (!live) return
-        const { uci, trap } = await choose(kit.search, s, m.elo!, mem, Math.random(), m.pending)
-        if (live) commit({ ...m, s: apply(s, { kind: 'move', uci }), pending: trap }, mem)
+        const { uci, trap, plan } = await choose(kit.search, s, m.elo!, mem, Math.random(), m.pending, m.plan)
+        if (live) commit({ ...m, s: apply(s, { kind: 'move', uci }), pending: trap, plan }, mem)
       } catch {
         if (live) fail(true)
       } finally {
@@ -118,7 +118,14 @@ export function Play({ m, r, offline, busy, flip, rotate, exit, review, restart,
   function act(c: Command) {
     set('')
     if (remote) post(c)
-    else commit({ ...m, s: apply(s, c, mode === 'pair' ? s.position.turn : me) })
+    else {
+      const next = { ...m, s: apply(s, c, mode === 'pair' ? s.position.turn : me) }
+      if (mode === 'bot' && c.kind === 'move' && mine) {
+        const p = read<Memory>('profile', fresh())
+        const style = observe(p.style, s.position.fen, s.moves.at(-1) || '', c.uci, m.elo!)
+        commit(next, { ...p, style })
+      } else commit(next)
+    }
   }
   const invite = link(r?.roomId || '')
   const send = async () => {
