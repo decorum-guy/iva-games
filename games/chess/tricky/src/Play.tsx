@@ -5,8 +5,8 @@ import { apply, claim, claimOptions, code, create, opposite, timeline, type Comm
 import { Table } from './Table.tsx'
 import { I, num, Popup, Tool, useEnd, useSide, useT } from './ui.tsx'
 import { fx, hear } from './sound.ts'
-import { read, write, link, type Match, type Room } from './store.ts'
-import { observe, fresh, type Memory } from './habits.ts'
+import { read, write, recordChoice, link, type Match, type Room } from './store.ts'
+import { fresh, type Memory } from './habits.ts'
 type Props = {
   m: Match
   r?: Room
@@ -120,11 +120,8 @@ export function Play({ m, r, offline, busy, flip, rotate, exit, review, restart,
     if (remote) post(c)
     else {
       const next = { ...m, s: apply(s, c, mode === 'pair' ? s.position.turn : me) }
-      if (mode === 'bot' && c.kind === 'move' && mine) {
-        const p = read<Memory>('profile', fresh())
-        const style = observe(p.style, s.position.fen, s.moves.at(-1) || '', c.uci, m.elo!)
-        commit(next, { ...p, style })
-      } else commit(next)
+      const profile = bot && c.kind === 'move' && mine ? recordChoice(s, c.uci, m.elo!) : undefined
+      commit(next, profile)
     }
   }
   const invite = link(r?.roomId || '')

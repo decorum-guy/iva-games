@@ -21,6 +21,7 @@ import {
   command,
   uuid,
   persist,
+  recordChoice,
   past,
   file,
   type Match,
@@ -123,9 +124,9 @@ function App({ u, change }: { u: User; change: (p: Partial<User>) => void }) {
     persist(next, mem)
     show(next)
   }
-  function enter(next: Match) {
+  function enter(next: Match, profile?: Memory) {
     home()
-    commit(next)
+    commit(next, profile)
     view('game')
     fx('activate')
   }
@@ -311,7 +312,10 @@ function App({ u, change }: { u: User; change: (p: Partial<User>) => void }) {
               !bot && seat === 'white' && eloValid && !panel
                 ? (uci) => {
                     const s = importMove(uci)
-                    enter({ id: uuid(), time: Date.now(), mode: 'bot', me: 'white', elo, s })
+                    enter(
+                      { id: uuid(), time: Date.now(), mode: 'bot', me: 'white', elo, s },
+                      recordChoice(initial, uci, elo),
+                    )
                   }
                 : undefined
             }
